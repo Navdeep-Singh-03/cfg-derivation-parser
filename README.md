@@ -1,4 +1,6 @@
 # CFG Derivation and Parse Tree Generator
+NAME: Navdeep Singh
+Roll Number: 2024UCM2322
 
 This project is a simple tool for working with Context Free Grammars (CFG). It allows the user to enter a grammar and a string, and then generates the leftmost or rightmost derivation step by step.
 
