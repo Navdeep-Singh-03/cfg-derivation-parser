@@ -1,0 +1,2184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CFG Explorer — Derivation & Parse Tree Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ── RESET & ROOT ── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+
+:root{
+  --bg:#f0f4ff;
+  --bg2:#ffffff;
+  --bg3:#f7f9ff;
+  --bg4:#eef1fb;
+  --indigo:#4f46e5;
+  --indigo2:#6366f1;
+  --violet:#7c3aed;
+  --pink:#ec4899;
+  --cyan:#06b6d4;
+  --emerald:#10b981;
+  --amber:#f59e0b;
+  --orange:#f97316;
+  --rose:#f43f5e;
+  --border:rgba(79,70,229,.18);
+  --border2:rgba(79,70,229,.35);
+  --text:#1e1b4b;
+  --text2:#4338ca;
+  --text3:#6b7280;
+  --shadow:0 4px 24px rgba(79,70,229,.12);
+  --shadow2:0 8px 40px rgba(79,70,229,.22);
+  --font:'Outfit',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+  --r:12px;
+  --r2:18px;
+}
+
+body{
+  font-family:var(--font);
+  background:var(--bg);
+  color:var(--text);
+  display:flex;
+  flex-direction:column;
+  height:100vh;
+  background-image:
+    radial-gradient(circle at 15% 0%,rgba(139,92,246,.13) 0%,transparent 45%),
+    radial-gradient(circle at 85% 100%,rgba(6,182,212,.11) 0%,transparent 45%);
+}
+
+/* ── TOPBAR ── */
+.topbar{
+  display:flex;align-items:center;gap:14px;
+  padding:0 28px;height:60px;
+  background:#fff;
+  border-bottom:2px solid var(--border);
+  flex-shrink:0;
+  box-shadow:0 2px 20px rgba(79,70,229,.09);
+  z-index:10;
+}
+.logo{
+  font-size:22px;font-weight:900;letter-spacing:-.03em;
+  background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 45%,#ec4899 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.topbar-spacer{flex:1}
+.top-badge{
+  display:flex;align-items:center;gap:6px;
+  padding:6px 14px;border-radius:99px;
+  font-size:12px;font-weight:600;
+}
+.badge-indigo{background:linear-gradient(135deg,#eef2ff,#e0e7ff);color:#4f46e5;border:1.5px solid rgba(99,102,241,.3)}
+.badge-cyan{background:linear-gradient(135deg,#ecfeff,#cffafe);color:#0891b2;border:1.5px solid rgba(6,182,212,.35)}
+.badge-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── LAYOUT ── */
+.layout{display:flex;flex:1;overflow:hidden}
+
+/* ── SIDEBAR ── */
+.sidebar{
+  width:230px;flex-shrink:0;
+  background:#fff;
+  border-right:2px solid var(--border);
+  display:flex;flex-direction:column;overflow-y:auto;
+}
+.sb-sec{padding:14px 8px 6px}
+.sb-lbl{
+  font-size:10px;font-weight:700;letter-spacing:.12em;
+  text-transform:uppercase;color:#a5b4fc;
+  padding:0 10px;margin-bottom:4px;
+}
+.nav-item{
+  display:flex;align-items:center;gap:10px;
+  margin:2px 6px;padding:9px 10px;
+  border-radius:var(--r);cursor:pointer;
+  font-size:13px;font-weight:500;color:#6b7280;
+  transition:all .18s;user-select:none;
+  border:1.5px solid transparent;
+}
+.nav-item:hover{background:#f0f4ff;color:#4f46e5;border-color:rgba(99,102,241,.2)}
+.nav-item.active{
+  background:linear-gradient(135deg,#eef2ff,#ede9fe);
+  color:#4f46e5;border-color:rgba(99,102,241,.35);font-weight:600;
+}
+.nav-icon{
+  width:26px;height:26px;border-radius:7px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;flex-shrink:0;transition:all .18s;background:#f0f4ff;
+}
+.nav-item.active .nav-icon{background:#4f46e5;color:#fff}
+.sb-divider{height:1px;background:rgba(99,102,241,.15);margin:6px 14px}
+.preset-item{
+  display:flex;align-items:center;gap:8px;
+  margin:2px 6px;padding:7px 10px;
+  border-radius:var(--r);cursor:pointer;
+  font-size:12px;font-weight:500;color:#6b7280;
+  transition:all .15s;border:1.5px solid transparent;
+}
+.preset-item:hover{background:#f0f4ff;color:#4f46e5;border-color:rgba(99,102,241,.2)}
+.preset-chip{
+  width:22px;height:22px;border-radius:5px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:700;flex-shrink:0;
+}
+
+/* ── MAIN ── */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── TABS ── */
+.tabs{
+  display:flex;
+  background:#fff;
+  border-bottom:2px solid var(--border);
+  padding:0 20px;flex-shrink:0;
+}
+.tab{
+  padding:14px 18px;font-size:13px;font-weight:500;
+  color:#9ca3af;cursor:pointer;
+  border-bottom:3px solid transparent;
+  margin-bottom:-2px;transition:all .18s;white-space:nowrap;
+}
+.tab:hover{color:#6366f1}
+.tab.active{color:#4f46e5;font-weight:700;border-bottom-color:#4f46e5}
+
+/* ── PANELS ── */
+.panels{flex:1;overflow:hidden;display:flex}
+.panel{display:none;flex:1;overflow-y:auto;padding:20px;gap:14px;flex-direction:column}
+.panel.active{display:flex;animation:fadeUp .25s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── CARD ── */
+.card{
+  background:#fff;
+  border:2px solid rgba(99,102,241,.2);
+  border-radius:var(--r2);padding:18px;
+  box-shadow:0 2px 16px rgba(79,70,229,.08);
+  position:relative;overflow:hidden;
+}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,#4f46e5,#7c3aed,#ec4899,#06b6d4,#4f46e5,#7c3aed,#ec4899);
+  background-size:300% 100%;
+  animation:cardLineFlow 4s linear infinite;
+}
+@keyframes cardLineFlow{
+  0%{background-position:0% 0%}
+  100%{background-position:300% 0%}
+}
+.card-title{
+  font-size:11px;font-weight:700;letter-spacing:.1em;
+  text-transform:uppercase;color:#6366f1;
+  margin-bottom:14px;display:flex;align-items:center;gap:7px;
+}
+.card-icon{
+  width:20px;height:20px;border-radius:5px;
+  background:linear-gradient(135deg,#4f46e5,#7c3aed);
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:#fff;flex-shrink:0;
+}
+
+/* ── FORM ELEMENTS — KEY FIX: explicit dark text on light bg ── */
+label{
+  font-size:11px;font-weight:700;color:#4f46e5;
+  display:block;margin-bottom:5px;
+  text-transform:uppercase;letter-spacing:.05em;
+}
+
+select,
+input[type="text"],
+textarea {
+  width:100%;
+  background:#ffffff !important;
+  border:2px solid #c7d2fe;
+  border-radius:var(--r);
+  color:#1e1b4b !important;
+  font-family:var(--font);
+  font-size:14px;
+  font-weight:500;
+  padding:9px 13px;
+  outline:none;
+  transition:border-color .18s,box-shadow .18s;
+  -webkit-text-fill-color:#1e1b4b !important;
+}
+
+select:focus,
+input[type="text"]:focus,
+textarea:focus{
+  border-color:#4f46e5;
+  box-shadow:0 0 0 3px rgba(99,102,241,.18);
+}
+
+select option{
+  background:#ffffff;
+  color:#1e1b4b;
+}
+
+textarea{
+  font-family:var(--mono) !important;
+  font-size:13px;
+  font-weight:400;
+  resize:vertical;
+  min-height:90px;
+  line-height:1.8;
+  color:#1e1b4b !important;
+  background:#ffffff !important;
+  -webkit-text-fill-color:#1e1b4b !important;
+}
+
+/* Placeholder styling */
+::placeholder{
+  color:#9ca3af !important;
+  opacity:1 !important;
+  -webkit-text-fill-color:#9ca3af !important;
+}
+
+.form-row{display:flex;gap:12px}
+.form-row>div{flex:1}
+.hint{font-size:11px;color:#9ca3af;margin-top:4px;line-height:1.5}
+
+/* ── BUTTONS ── */
+.btn{
+  padding:9px 16px;border-radius:var(--r);
+  font-size:13px;font-weight:700;cursor:pointer;
+  font-family:var(--font);transition:all .15s;
+  white-space:nowrap;letter-spacing:.02em;
+}
+.btn:active{transform:scale(.97)}
+.btn-primary{
+  background:linear-gradient(135deg,#4f46e5,#7c3aed);
+  border:none;color:#fff;
+  box-shadow:0 4px 14px rgba(79,70,229,.4);
+}
+.btn-primary:hover{box-shadow:0 6px 22px rgba(79,70,229,.55);transform:translateY(-1px)}
+.btn-secondary{background:#fff;border:2px solid #c7d2fe;color:#4f46e5}
+.btn-secondary:hover{background:#eef2ff;border-color:#6366f1}
+.btn-ghost{background:transparent;border:2px solid #e0e7ff;color:#6b7280}
+.btn-ghost:hover{border-color:#d1d5db;background:#f7f9ff}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* ── MODE SELECTOR ── */
+.mode-group{
+  display:flex;background:#f0f4ff;
+  border:2px solid #e0e7ff;border-radius:var(--r);
+  overflow:hidden;padding:3px;gap:3px;
+}
+.mode-btn{
+  flex:1;padding:7px 10px;font-size:12px;font-weight:600;
+  background:transparent;color:#9ca3af;
+  border:none;border-radius:8px;cursor:pointer;
+  font-family:var(--font);transition:all .15s;
+}
+.mode-btn.active{background:#fff;color:#4f46e5;box-shadow:0 2px 6px rgba(79,70,229,.12)}
+.mode-btn:not(.active):hover{color:#6366f1;background:rgba(255,255,255,.6)}
+
+/* ── SPEED SLIDER ── */
+.speed-row{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;color:#6366f1;margin-top:10px}
+input[type=range]{
+  -webkit-appearance:none;width:110px;height:5px;
+  background:linear-gradient(90deg,#4f46e5,#ec4899);
+  border-radius:3px;outline:none;border:none;padding:0;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;
+  background:#fff;border:2.5px solid #4f46e5;
+  border-radius:50%;cursor:pointer;
+  box-shadow:0 2px 6px rgba(79,70,229,.3);
+}
+
+/* ── DERIVATION STEPS ── */
+.steps-list{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.step-card{
+  background:#fff;border:2px solid #e0e7ff;
+  border-left:4px solid transparent;
+  border-radius:var(--r2);padding:12px 16px;
+  opacity:0;transform:translateX(-14px);
+  transition:opacity .38s ease,transform .38s cubic-bezier(.34,1.3,.64,1),border-left-color .38s;
+  box-shadow:0 2px 10px rgba(79,70,229,.05);
+}
+.step-card.visible{opacity:1;transform:translateX(0);border-left-color:#6366f1}
+.step-header{display:flex;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap}
+.step-num{
+  font-family:var(--mono);font-size:10px;font-weight:700;
+  background:linear-gradient(135deg,#4f46e5,#7c3aed);
+  color:#fff;padding:2px 9px;border-radius:99px;
+}
+.step-arrow{color:#c7d2fe;font-size:13px}
+.rule-tag{
+  font-family:var(--mono);font-size:11px;
+  padding:2px 9px;border-radius:5px;
+  background:linear-gradient(135deg,#fef3c7,#fde68a);
+  color:#92400e;border:1.5px solid rgba(245,158,11,.4);
+}
+.symbols{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.sym{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:4px 11px;border-radius:7px;
+  font-family:var(--mono);font-size:13px;font-weight:700;transition:all .3s;
+}
+.sym-nt{background:linear-gradient(135deg,#eef2ff,#e0e7ff);color:#3730a3;border:2px solid rgba(99,102,241,.4)}
+.sym-t{background:linear-gradient(135deg,#ecfdf5,#d1fae5);color:#065f46;border:2px solid rgba(16,185,129,.4)}
+.sym-hl{
+  background:linear-gradient(135deg,#fff7ed,#ffedd5);color:#9a3412;
+  border:2px solid rgba(249,115,22,.5);
+  animation:sym-pop .42s cubic-bezier(.34,1.56,.64,1);
+  box-shadow:0 3px 10px rgba(249,115,22,.22);
+}
+.sym-eps{background:#f7f9ff;color:#9ca3af;border:2px dashed #d1d5db;font-style:italic}
+@keyframes sym-pop{0%{transform:scale(.6) rotate(-5deg)}60%{transform:scale(1.18) rotate(2deg)}100%{transform:scale(1) rotate(0)}}
+
+.deriv-done{
+  display:flex;align-items:center;gap:12px;padding:13px 17px;
+  background:linear-gradient(135deg,#ecfdf5,#d1fae5);
+  border:2px solid rgba(16,185,129,.4);border-radius:var(--r2);
+  font-size:13px;font-weight:700;color:#065f46;
+  opacity:0;transform:translateY(7px);
+  transition:all .4s cubic-bezier(.34,1.3,.64,1);
+  box-shadow:0 4px 14px rgba(16,185,129,.18);
+}
+.deriv-done.visible{opacity:1;transform:translateY(0)}
+.done-icon{
+  width:30px;height:30px;background:#10b981;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;color:#fff;
+  font-size:15px;flex-shrink:0;
+}
+.deriv-fail{
+  padding:13px 17px;
+  background:linear-gradient(135deg,#fff1f2,#ffe4e6);
+  border:2px solid rgba(244,63,94,.4);border-radius:var(--r2);
+  font-size:13px;font-weight:600;color:#9f1239;
+}
+
+/* ── TREE ── */
+.legend{
+  display:flex;gap:14px;flex-wrap:wrap;
+  font-size:12px;font-weight:600;color:#6b7280;
+  align-items:center;padding:10px 14px;
+  background:#fff;border:2px solid rgba(99,102,241,.2);border-radius:var(--r);
+}
+.legend-item{display:flex;align-items:center;gap:5px}
+.legend-dot{width:9px;height:9px;border-radius:50%}
+.empty-state{
+  text-align:center;padding:56px 30px;
+  background:#fff;border:2px dashed #c7d2fe;border-radius:var(--r2);
+}
+.empty-glyph{font-size:48px;margin-bottom:12px;display:block}
+.empty-title{font-size:15px;font-weight:700;color:#6366f1;margin-bottom:5px}
+.empty-sub{font-size:12px;color:#9ca3af}
+
+/* ── EXAMPLE CARDS ── */
+.examples-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.example-card{
+  background:#fff;border:2px solid rgba(99,102,241,.2);
+  border-radius:var(--r2);padding:16px;cursor:pointer;
+  transition:all .2s cubic-bezier(.34,1.3,.64,1);
+  position:relative;overflow:hidden;
+}
+.example-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background-size:300% 100%;animation:cardLineFlow 4s linear infinite;}
+.ec-indigo::before{background:linear-gradient(90deg,#4f46e5,#7c3aed,#ec4899,#4f46e5)}
+.ec-cyan::before{background:linear-gradient(90deg,#06b6d4,#0ea5e9,#22d3ee,#06b6d4)}
+.ec-amber::before{background:linear-gradient(90deg,#f59e0b,#f97316,#fbbf24,#f59e0b)}
+.ec-rose::before{background:linear-gradient(90deg,#f43f5e,#ec4899,#fb7185,#f43f5e)}
+.ec-green::before{background:linear-gradient(90deg,#10b981,#059669,#34d399,#10b981)}
+.ec-purple::before{background:linear-gradient(90deg,#8b5cf6,#7c3aed,#a78bfa,#8b5cf6)}
+.example-card:hover{border-color:#6366f1;box-shadow:var(--shadow2);transform:translateY(-3px)}
+.example-card h3{font-size:14px;font-weight:800;color:#1e1b4b;margin:9px 0 4px;letter-spacing:-.02em}
+.example-card p{font-size:11px;color:#6b7280;margin-bottom:10px;line-height:1.5}
+.ex-code{
+  font-family:var(--mono);font-size:10px;color:#4f46e5;
+  background:#f0f4ff;border:1.5px solid #c7d2fe;
+  padding:7px 10px;border-radius:7px;line-height:1.9;
+}
+.ex-chip{
+  display:inline-block;font-size:10px;font-weight:700;
+  padding:2px 9px;border-radius:99px;letter-spacing:.03em;
+}
+.chip-indigo{background:#eef2ff;color:#4f46e5;border:1px solid rgba(99,102,241,.3)}
+.chip-cyan{background:#ecfeff;color:#0891b2;border:1px solid rgba(6,182,212,.3)}
+.chip-amber{background:#fffbeb;color:#b45309;border:1px solid rgba(245,158,11,.3)}
+.chip-rose{background:#fff1f2;color:#be123c;border:1px solid rgba(244,63,94,.3)}
+.chip-green{background:#f0fdf4;color:#15803d;border:1px solid rgba(16,185,129,.3)}
+.chip-purple{background:#faf5ff;color:#6d28d9;border:1px solid rgba(139,92,246,.3)}
+
+/* ── LEARN ── */
+.learn-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.info-block{
+  background:#fff;border:2px solid rgba(99,102,241,.18);
+  border-radius:var(--r2);padding:15px 17px;
+  font-size:13px;line-height:1.7;color:#374151;
+  position:relative;overflow:hidden;
+}
+.info-block::before{content:'';position:absolute;top:0;left:0;width:4px;height:100%}
+.ib-indigo::before{background:#4f46e5}
+.ib-cyan::before{background:#06b6d4}
+.ib-amber::before{background:#f59e0b}
+.ib-rose::before{background:#f43f5e}
+.ib-emerald::before{background:#10b981}
+.ib-violet::before{background:#7c3aed}
+.info-block strong{color:#4f46e5;font-weight:700;display:block;margin-bottom:5px}
+.info-block code{
+  font-family:var(--mono);font-size:11px;
+  background:#eef2ff;color:#4f46e5;padding:1px 5px;border-radius:3px;
+}
+
+/* ── AMBIGUITY ── */
+.ambig-badge-yes{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:10px 16px;border-radius:var(--r2);
+  background:linear-gradient(135deg,#fff1f2,#ffe4e6);
+  border:2px solid rgba(244,63,94,.4);
+  font-size:13px;font-weight:700;color:#9f1239;
+  box-shadow:0 4px 14px rgba(244,63,94,.13);
+}
+.ambig-badge-no{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:10px 16px;border-radius:var(--r2);
+  background:linear-gradient(135deg,#ecfdf5,#d1fae5);
+  border:2px solid rgba(16,185,129,.4);
+  font-size:13px;font-weight:700;color:#065f46;
+  box-shadow:0 4px 14px rgba(16,185,129,.13);
+}
+#ambig-trees{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:#c7d2fe;border-radius:3px}
+
+/* ── TOAST ── */
+.toast{
+  position:fixed;bottom:20px;right:20px;
+  background:#4f46e5;color:#fff;
+  border-radius:var(--r);padding:10px 16px;
+  font-size:13px;font-weight:600;z-index:9999;
+  opacity:0;transform:translateY(10px);
+  transition:all .3s cubic-bezier(.34,1.3,.64,1);
+  pointer-events:none;
+  box-shadow:0 6px 22px rgba(79,70,229,.45);
+}
+.toast.show{opacity:1;transform:translateY(0)}
+
+:root{
+  --bg:#eef2ff;
+  --bg2:#ffffff;
+  --bg3:#f0f9ff;
+  --bg4:#e0f2fe;
+  --indigo:#6366f1;
+  --violet:#8b5cf6;
+  --pink:#f472b6;
+  --cyan:#22d3ee;
+  --emerald:#34d399;
+  --amber:#fbbf24;
+  --text:#1e1b4b;
+  --shadow:0 8px 30px rgba(99,102,241,.25);
+}
+
+/* ── DARK MODE VARIABLES ── */
+body.dark-mode{
+  --bg:#0d0f1a;
+  --bg2:#141728;
+  --bg3:#111425;
+  --bg4:#1a1e36;
+  --border:rgba(139,92,246,.22);
+  --border2:rgba(139,92,246,.42);
+  --text:#e2e0ff;
+  --text2:#a5b4fc;
+  --text3:#818cf8;
+  --shadow:0 4px 24px rgba(139,92,246,.18);
+  --shadow2:0 8px 40px rgba(139,92,246,.32);
+}
+body.dark-mode{
+  background:#0d0f1a;
+  color:#e2e0ff;
+}
+body.dark-mode .topbar{background:#141728;border-bottom-color:rgba(139,92,246,.22);box-shadow:0 2px 20px rgba(0,0,0,.4)}
+body.dark-mode .sidebar{background:#141728;border-right-color:rgba(139,92,246,.22)}
+body.dark-mode .tabs{background:#141728;border-bottom-color:rgba(139,92,246,.22)}
+body.dark-mode .tab{color:#6b7280}
+body.dark-mode .tab:hover{color:#a5b4fc}
+body.dark-mode .tab.active{color:#a5b4fc;border-bottom-color:#7c3aed;background:linear-gradient(90deg,rgba(99,102,241,.25),rgba(139,92,246,.25));border-radius:10px 10px 0 0}
+body.dark-mode .card{background:#141728;border-color:rgba(139,92,246,.28);box-shadow:0 2px 16px rgba(0,0,0,.35)}
+body.dark-mode .card:hover{box-shadow:0 12px 40px rgba(139,92,246,.3)}
+body.dark-mode .card-title{color:#a5b4fc}
+body.dark-mode label{color:#818cf8}
+body.dark-mode select,body.dark-mode input[type="text"],body.dark-mode textarea{
+  background:#0d0f1a !important;border-color:#2d2f5e;color:#e2e0ff !important;
+  -webkit-text-fill-color:#e2e0ff !important;
+}
+body.dark-mode select:focus,body.dark-mode input[type="text"]:focus,body.dark-mode textarea:focus{
+  border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.25),0 0 12px rgba(124,58,237,.2);
+}
+body.dark-mode select option{background:#141728;color:#e2e0ff}
+body.dark-mode ::placeholder{color:#4b5280 !important;-webkit-text-fill-color:#4b5280 !important}
+body.dark-mode .btn-secondary{background:#1a1e36;border-color:#3d3f7a;color:#a5b4fc}
+body.dark-mode .btn-secondary:hover{background:#222650;border-color:#7c3aed}
+body.dark-mode .btn-ghost{background:transparent;border-color:#2a2c5a;color:#6b7280}
+body.dark-mode .btn-ghost:hover{background:#1a1e36;border-color:#3d3f7a}
+body.dark-mode .nav-item{color:#6b7280}
+body.dark-mode .nav-item:hover{background:#1a1e36;color:#a5b4fc;border-color:rgba(139,92,246,.25)}
+body.dark-mode .nav-item.active{background:linear-gradient(135deg,#1f2050,#27196a);color:#a5b4fc;border-color:rgba(139,92,246,.4)}
+body.dark-mode .nav-icon{background:#1a1e36}
+body.dark-mode .nav-item.active .nav-icon{background:#7c3aed}
+body.dark-mode .sb-divider{background:rgba(139,92,246,.18)}
+body.dark-mode .sb-lbl{color:#4b5280}
+body.dark-mode .preset-item{color:#6b7280}
+body.dark-mode .preset-item:hover{background:#1a1e36;color:#a5b4fc;border-color:rgba(139,92,246,.2)}
+body.dark-mode .mode-group{background:#0d0f1a;border-color:#2a2c5a}
+body.dark-mode .mode-btn{color:#4b5280}
+body.dark-mode .mode-btn.active{background:#1a1e36;color:#a5b4fc}
+body.dark-mode .mode-btn:not(.active):hover{color:#a5b4fc;background:rgba(26,30,54,.6)}
+body.dark-mode .step-card{background:#141728;border-color:#2a2c5a;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+body.dark-mode .step-card.visible{border-left-color:#7c3aed}
+body.dark-mode .hint{color:#4b5280}
+body.dark-mode .legend{background:#141728;border-color:rgba(139,92,246,.2)}
+body.dark-mode .legend{color:#6b7280}
+body.dark-mode .empty-state{background:#141728;border-color:#2a2c5a}
+body.dark-mode .empty-title{color:#818cf8}
+body.dark-mode .empty-sub{color:#4b5280}
+body.dark-mode .example-card{background:#141728;border-color:rgba(139,92,246,.2)}
+body.dark-mode .example-card:hover{border-color:#7c3aed;box-shadow:0 12px 40px rgba(139,92,246,.25)}
+body.dark-mode .example-card h3{color:#e2e0ff}
+body.dark-mode .example-card p{color:#4b5280}
+body.dark-mode .ex-code{color:#a5b4fc;background:#0d0f1a;border-color:#2a2c5a}
+body.dark-mode .info-block{background:#141728;border-color:rgba(139,92,246,.2);color:#a5b4fc}
+body.dark-mode .info-block strong{color:#c4b5fd}
+body.dark-mode .info-block code{background:#1a1e36;color:#c4b5fd}
+body.dark-mode .badge-indigo{background:linear-gradient(135deg,#1f1f4a,#27196a);color:#a5b4fc;border-color:rgba(139,92,246,.35)}
+body.dark-mode .badge-cyan{background:linear-gradient(135deg,#0c2030,#0a2838);color:#22d3ee;border-color:rgba(6,182,212,.3)}
+body.dark-mode ::-webkit-scrollbar-track{background:#0d0f1a}
+body.dark-mode ::-webkit-scrollbar-thumb{background:#2a2c5a}
+body.dark-mode input[type=range]{background:linear-gradient(90deg,#7c3aed,#ec4899)}
+body.dark-mode .sym-nt{background:linear-gradient(135deg,#1f2050,#27196a);color:#c4b5fd;border-color:rgba(139,92,246,.4)}
+body.dark-mode .sym-t{background:linear-gradient(135deg,#0a2520,#0d3028);color:#34d399;border-color:rgba(52,211,153,.4)}
+body.dark-mode .sym-hl{background:linear-gradient(135deg,#2a1500,#3a1c00);color:#fb923c;border-color:rgba(249,115,22,.5)}
+body.dark-mode .sym-eps{background:#1a1e36;color:#4b5280;border-color:#2a2c5a}
+body.dark-mode .rule-tag{background:linear-gradient(135deg,#2a1f00,#3a2a00);color:#fbbf24;border-color:rgba(251,191,36,.35)}
+body.dark-mode .deriv-done{background:linear-gradient(135deg,#0a2520,#0d3028);border-color:rgba(52,211,153,.35);color:#34d399}
+body.dark-mode .done-icon{background:#059669}
+body.dark-mode .deriv-fail{background:linear-gradient(135deg,#2a0a10,#3a1020);border-color:rgba(244,63,94,.4);color:#fb7185}
+body.dark-mode .toast{background:#7c3aed}
+body.dark-mode #panel-howto .card{background:#141728;border-color:rgba(139,92,246,.2)}
+body.dark-mode #panel-howto [style*="background:#f0f4ff"]{background:#1a1e36 !important}
+body.dark-mode #panel-howto [style*="background:#f0fdf4"]{background:#0a2520 !important}
+body.dark-mode #panel-howto [style*="background:#fff7ed"]{background:#2a1500 !important}
+body.dark-mode #panel-howto [style*="background:#fff1f2"]{background:#2a0a10 !important}
+body.dark-mode #panel-howto [style*="background:#faf5ff"]{background:#1f1535 !important}
+body.dark-mode #panel-howto [style*="background:#ecfeff"]{background:#0c2030 !important}
+body.dark-mode #panel-howto strong{color:inherit}
+body.dark-mode #panel-howto li,body.dark-mode #panel-howto div[style*="color:#374151"]{color:#a5b4fc !important}
+
+/* Background gradient for dark mode */
+body.dark-mode{
+  background-image:
+    radial-gradient(circle at 15% 0%,rgba(124,58,237,.18) 0%,transparent 45%),
+    radial-gradient(circle at 85% 100%,rgba(6,182,212,.1) 0%,transparent 45%);
+}
+
+/* ── DARK MODE TOGGLE BUTTON ── */
+.dark-toggle{
+  display:flex;align-items:center;gap:10px;
+  padding:8px 18px;border-radius:99px;
+  font-size:13px;font-weight:700;cursor:pointer;
+  border:2px solid rgba(99,102,241,.4);
+  background:linear-gradient(135deg,#eef2ff,#ede9fe);
+  color:#4f46e5;
+  transition:all .25s;user-select:none;
+  font-family:var(--font);
+  box-shadow:0 2px 12px rgba(99,102,241,.18);
+  letter-spacing:.01em;
+}
+.dark-toggle:hover{box-shadow:0 5px 18px rgba(99,102,241,.35);transform:translateY(-2px)}
+body.dark-mode .dark-toggle{
+  background:linear-gradient(135deg,#1f1f4a,#27196a);
+  color:#a5b4fc;border-color:rgba(139,92,246,.5);
+  box-shadow:0 2px 12px rgba(124,58,237,.25);
+}
+body.dark-mode .dark-toggle:hover{box-shadow:0 5px 18px rgba(124,58,237,.45)}
+.toggle-switch{
+  width:36px;height:20px;background:#c7d2fe;border-radius:99px;
+  position:relative;transition:background .25s;flex-shrink:0;
+}
+.toggle-switch::after{
+  content:'';position:absolute;top:3px;left:3px;
+  width:14px;height:14px;border-radius:50%;
+  background:#fff;transition:transform .25s,background .25s;
+  box-shadow:0 1px 4px rgba(0,0,0,.22);
+}
+body.dark-mode .toggle-switch{background:#7c3aed}
+body.dark-mode .toggle-switch::after{transform:translateX(16px)}
+.toggle-label{font-size:12px;font-weight:700;min-width:62px}
+
+/* ── ABSTRACT BG SHAPES ── */
+.bg-shapes{
+  position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;
+}
+.bg-shape{
+  position:absolute;border-radius:50%;filter:blur(70px);opacity:0.18;
+  animation:shapeFloat 20s ease-in-out infinite;
+}
+body.dark-mode .bg-shape{opacity:0.22;}
+.bg-shape-1{
+  width:500px;height:500px;
+  background:radial-gradient(circle,#7c3aed,#4f46e5);
+  top:-150px;left:-100px;
+  animation-duration:22s;animation-delay:0s;
+}
+.bg-shape-2{
+  width:400px;height:400px;
+  background:radial-gradient(circle,#ec4899,#f97316);
+  bottom:-120px;right:-80px;
+  animation-duration:26s;animation-delay:-8s;
+}
+.bg-shape-3{
+  width:300px;height:300px;
+  background:radial-gradient(circle,#06b6d4,#10b981);
+  top:40%;left:50%;
+  animation-duration:18s;animation-delay:-4s;
+}
+.bg-shape-4{
+  width:200px;height:350px;
+  border-radius:40% 60% 70% 30%/40% 50% 60% 50%;
+  background:linear-gradient(135deg,#8b5cf6,#ec4899);
+  top:20%;right:10%;
+  animation-duration:30s;animation-delay:-12s;
+  animation-name:shapeFloat2;
+}
+.bg-shape-5{
+  width:250px;height:200px;
+  border-radius:60% 40% 30% 70%/60% 30% 70% 40%;
+  background:linear-gradient(135deg,#06b6d4,#4f46e5);
+  bottom:20%;left:5%;
+  animation-duration:24s;animation-delay:-6s;
+  animation-name:shapeFloat2;
+}
+@keyframes shapeFloat{
+  0%{transform:translate(0px,0px) scale(1)}
+  25%{transform:translate(30px,-40px) scale(1.05)}
+  50%{transform:translate(-20px,20px) scale(0.95)}
+  75%{transform:translate(40px,30px) scale(1.08)}
+  100%{transform:translate(0px,0px) scale(1)}
+}
+@keyframes shapeFloat2{
+  0%{transform:translate(0,0) rotate(0deg)}
+  33%{transform:translate(-30px,40px) rotate(30deg)}
+  66%{transform:translate(40px,-20px) rotate(-20deg)}
+  100%{transform:translate(0,0) rotate(0deg)}
+}
+
+/* Make topbar and sidebar sit above bg shapes */
+.topbar,.sidebar,.main{position:relative;z-index:1}
+
+body{
+  background:linear-gradient(135deg,#eef2ff,#fdf4ff,#ecfeff);
+}
+
+.card:hover{
+  transform:translateY(-4px) scale(1.01);
+  box-shadow:0 12px 40px rgba(99,102,241,.35);
+}
+
+.btn-primary{
+  background:linear-gradient(135deg,#6366f1,#ec4899,#22d3ee);
+}
+
+.btn-primary:hover{
+  filter:brightness(1.1);
+}
+
+.tab.active{
+  background:linear-gradient(90deg,#6366f1,#8b5cf6);
+  color:#fff;
+  border-radius:10px 10px 0 0;
+}
+
+.nav-item:hover{
+  transform:translateX(4px);
+}
+
+input:focus, textarea:focus, select:focus{
+  box-shadow:0 0 0 3px rgba(99,102,241,.3), 0 0 12px rgba(99,102,241,.3);
+}
+
+
+body::before{
+  content:'';
+  position:fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  background:linear-gradient(270deg,#6366f1,#ec4899,#22d3ee,#34d399);
+  background-size:600% 600%;
+  z-index:-1;
+  animation:gradientMove 18s ease infinite;
+  opacity:0.15;
+}
+
+@keyframes gradientMove{
+  0%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+  100%{background-position:0% 50%}
+}
+
+
+/* Subtle animated grid (very light, low cost) */
+body::after{
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:
+    linear-gradient(rgba(99,102,241,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99,102,241,0.05) 1px, transparent 1px);
+  background-size:40px 40px;
+  z-index:-1;
+  animation:gridMove 25s linear infinite;
+}
+
+@keyframes gridMove{
+  0%{transform:translate(0,0)}
+  100%{transform:translate(40px,40px)}
+}
+
+/* Cursor trail system */
+.cursor-glow{display:none}
+.trail-dot{
+  position:fixed;
+  width:8px;height:8px;
+  border-radius:50%;
+  pointer-events:none;
+  z-index:9999;
+  transform:translate(-50%,-50%);
+  opacity:0;
+  animation:none;
+}
+
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">CFG Explorer</div>
+  <div class="topbar-spacer"></div>
+  <button class="dark-toggle" id="dark-toggle-btn" onclick="toggleDarkMode()" title="Toggle dark mode">
+    <div class="toggle-switch"></div>
+    <span id="toggle-mode-label" class="toggle-label">Light Mode</span>
+    <span id="toggle-icon">🌙</span>
+  </button>
+  <div class="top-badge badge-indigo"><div class="badge-dot"></div>Derivation Engine</div>
+  <div class="top-badge badge-cyan"><div class="badge-dot"></div>Parse Trees</div>
+</div>
+
+<!-- Abstract background shapes -->
+<div class="bg-shapes" id="bg-shapes">
+  <div class="bg-shape bg-shape-1"></div>
+  <div class="bg-shape bg-shape-2"></div>
+  <div class="bg-shape bg-shape-3"></div>
+  <div class="bg-shape bg-shape-4"></div>
+  <div class="bg-shape bg-shape-5"></div>
+</div>
+
+<div class="layout">
+
+  <!-- ══════════════ SIDEBAR ══════════════ -->
+  <div class="sidebar">
+    <div class="sb-sec">
+      <div class="sb-lbl">Navigation</div>
+      <div class="nav-item active" id="nav-derive" onclick="showPanel('derive')">
+        <div class="nav-icon">&#9013;</div>Derivation
+      </div>
+      <div class="nav-item" id="nav-tree" onclick="showPanel('tree')">
+        <div class="nav-icon">&#9154;</div>Parse Tree
+      </div>
+      <div class="nav-item" id="nav-ambig" onclick="showPanel('ambig')">
+        <div class="nav-icon">&#8644;</div>Ambiguity
+      </div>
+      <div class="nav-item" id="nav-examples" onclick="showPanel('examples')">
+        <div class="nav-icon">&#10022;</div>Solved Examples
+      </div>
+      <div class="nav-item" id="nav-learn" onclick="showPanel('learn')">
+        <div class="nav-icon">&#9677;</div>Learn CFG
+      </div>
+      <div class="nav-item" id="nav-howto" onclick="showPanel('howto')">
+        <div class="nav-icon">📖</div>How to Use
+      </div>
+    </div>
+
+    <div class="sb-divider"></div>
+
+    <div class="sb-sec">
+      <div class="sb-lbl">Preset Grammars</div>
+      <div class="preset-item" onclick="loadPreset('arithmetic')">
+        <div class="preset-chip" style="background:#eef2ff;color:#4f46e5">E</div>Arithmetic
+      </div>
+      <div class="preset-item" onclick="loadPreset('balanced')">
+        <div class="preset-chip" style="background:#ecfeff;color:#0891b2">()</div>Balanced ( )
+      </div>
+      <div class="preset-item" onclick="loadPreset('palindrome')">
+        <div class="preset-chip" style="background:#fff7ed;color:#c2410c">ab</div>Palindromes
+      </div>
+      <div class="preset-item" onclick="loadPreset('ab')">
+        <div class="preset-chip" style="background:#fff1f2;color:#be123c">a&#x207F;b&#x207F;</div>a&#x207F;b&#x207F;
+      </div>
+      <div class="preset-item" onclick="loadPreset('simple')">
+        <div class="preset-chip" style="background:#f0fdf4;color:#15803d">S</div>Simple S&#x2192;aSb
+      </div>
+      <div class="preset-item" onclick="loadPreset('dangling')">
+        <div class="preset-chip" style="background:#faf5ff;color:#6d28d9">if</div>If-Else
+      </div>
+      <div class="preset-item" onclick="loadPreset('ww')">
+        <div class="preset-chip" style="background:#fff7ed;color:#c2410c">ww</div>ww&#x1D40; Language
+      </div>
+      <div class="preset-item" onclick="loadPreset('ambiguous')">
+        <div class="preset-chip" style="background:#fff1f2;color:#be123c">!</div>Ambiguous E+E*E
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ MAIN ══════════════ -->
+  <div class="main">
+    <div class="tabs">
+      <div class="tab active" id="tab-derive"   onclick="showPanel('derive')">Derivation</div>
+      <div class="tab"        id="tab-tree"     onclick="showPanel('tree')">Parse Tree</div>
+      <div class="tab"        id="tab-ambig"    onclick="showPanel('ambig')">🔀 Ambiguity</div>
+      <div class="tab"        id="tab-examples" onclick="showPanel('examples')">Solved Examples</div>
+      <div class="tab"        id="tab-learn"    onclick="showPanel('learn')">Learn CFG</div>
+      <div class="tab"        id="tab-howto"    onclick="showPanel('howto')">📖 How to Use</div>
+    </div>
+
+    <div class="panels">
+
+      <!-- ══ DERIVATION PANEL ══ -->
+      <div class="panel active" id="panel-derive">
+
+        <div class="card">
+          <div class="card-title"><div class="card-icon">G</div>Grammar Input</div>
+
+          <div style="margin-bottom:13px">
+            <label>Quick preset</label>
+            <select id="grammar-select" onchange="onSelectChange()">
+              <option value="">&#8212; Choose a preset or enter your own &#8212;</option>
+              <option value="arithmetic">Arithmetic expressions  (E &#x2192; T R, R &#x2192; +T R | &#x03B5;)</option>
+              <option value="balanced">Balanced parentheses  (S &#x2192; (S) | SS | &#x03B5;)</option>
+              <option value="palindrome">Palindromes over {a,b}  (S &#x2192; aSa | bSb | a | b | &#x03B5;)</option>
+              <option value="ab">a&#x207F;b&#x207F; language  (S &#x2192; aSb | &#x03B5;)</option>
+              <option value="simple">Simple recursive  (S &#x2192; aSb | ab)</option>
+              <option value="dangling">Dangling else  (S &#x2192; if S | if S else S | a)</option>
+              <option value="ww">ww&#x1D40; strings  (S &#x2192; aSa | bSb | &#x03B5;)</option>
+              <option value="ambiguous">Ambiguous arithmetic  (E &#x2192; E+E | E*E | a)</option>
+            </select>
+          </div>
+
+          <div style="margin-bottom:13px">
+            <label>Production rules</label>
+            <textarea id="rules-input"
+              placeholder="S -> a S b | &#x03B5;&#10;E -> E + T | T&#10;T -> T * F | F&#10;F -> ( E ) | a&#10;&#10;Tip: use | for alternatives, &#x03B5; or eps for empty string"></textarea>
+            <div class="hint">One rule per line &middot; Use | for alternatives &middot; Use &#x03B5; or <code style="background:#eef2ff;color:#4f46e5;padding:0 3px;border-radius:3px;font-family:var(--mono)">eps</code> for empty string</div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label>Input string</label>
+              <input type="text" id="string-input" placeholder="Tokens separated by spaces,  e.g.  a + a  or  ( ( ) )">
+            </div>
+            <div style="max-width:130px">
+              <label>Start symbol</label>
+              <input type="text" id="start-sym" value="S">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><div class="card-icon">&#9881;</div>Options</div>
+          <label>Derivation mode</label>
+          <div class="mode-group">
+            <button class="mode-btn active" id="mode-lm" onclick="setMode('leftmost')">&#9664; Leftmost</button>
+            <button class="mode-btn"        id="mode-rm" onclick="setMode('rightmost')">Rightmost &#9654;</button>
+          </div>
+          <div class="speed-row">
+            <span>Animation speed</span>
+            <input type="range" min="1" max="5" value="3" id="speed-slider" oninput="updateSpeed()">
+            <span id="speed-label" style="min-width:70px">medium</span>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary"   onclick="runDerivation()">&#9654; Run Derivation</button>
+          <button class="btn btn-secondary" onclick="stepDerivation()">Step &#x2192;</button>
+          <button class="btn btn-ghost"     onclick="clearAll()">&#x2715; Clear</button>
+        </div>
+
+        <div id="derive-output"></div>
+      </div>
+
+      <!-- ══ PARSE TREE PANEL ══ -->
+      <div class="panel" id="panel-tree">
+        <div class="legend">
+          <span style="font-weight:700;color:#6366f1;margin-right:6px">Legend:</span>
+          <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div>Start symbol</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#4f46e5"></div>Non-terminal</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div>Terminal</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#9ca3af"></div>Empty (&#x03B5;)</div>
+        </div>
+        <div id="tree-container">
+          <div class="empty-state">
+            <span class="empty-glyph">&#127795;</span>
+            <div class="empty-title">No parse tree yet</div>
+            <div class="empty-sub">Run a derivation first, then switch here to see the animated tree</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ AMBIGUITY PANEL ══ -->
+      <div class="panel" id="panel-ambig">
+        <div style="font-size:20px;font-weight:800;letter-spacing:-.03em;color:#1e1b4b;margin-bottom:3px">Ambiguity Checker</div>
+        <div style="font-size:12px;color:#9ca3af;margin-bottom:14px">Checks if your grammar is ambiguous for the given input string — shows multiple parse trees if they exist</div>
+
+        <div class="card">
+          <div class="card-title"><div class="card-icon">🔀</div>Check Ambiguity</div>
+          <div class="hint" style="margin-bottom:10px">Uses the grammar &amp; string from the Derivation tab. Fill those in, then click below.</div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="checkAmbiguity()">&#9654; Check Ambiguity</button>
+          </div>
+        </div>
+
+        <div id="ambig-result"></div>
+        <div id="ambig-trees" style="display:flex;gap:16px;flex-wrap:wrap"></div>
+      </div>
+
+      <!-- ══ EXAMPLES PANEL ══ -->
+      <div class="panel" id="panel-examples">
+        <div style="font-size:20px;font-weight:800;letter-spacing:-.03em;color:#1e1b4b;margin-bottom:3px">Solved Examples</div>
+        <div style="font-size:12px;color:#9ca3af;margin-bottom:14px">Click any card to auto-load and run the derivation</div>
+
+        <div class="examples-grid">
+
+          <div class="example-card ec-indigo" onclick="loadExample('ex_balanced')">
+            <div class="ex-chip chip-indigo">Balanced Parentheses</div>
+            <h3>Deriving ( ) ( )</h3>
+            <p>Two pairs of balanced parens derived step-by-step using recursion.</p>
+            <div class="ex-code">S &#x2192; ( S ) S | &#x03B5;<br>Input: ( ) ( )<br>Mode: leftmost</div>
+          </div>
+
+          <div class="example-card ec-cyan" onclick="loadExample('ex_ab')">
+            <div class="ex-chip chip-cyan">Equal a's and b's</div>
+            <h3>Deriving a a b b</h3>
+            <p>Classic a&#x207F;b&#x207F; — recursive nesting demonstrates the power of CFGs.</p>
+            <div class="ex-code">S &#x2192; a S b | &#x03B5;<br>Input: a a b b<br>Mode: leftmost</div>
+          </div>
+
+          <div class="example-card ec-amber" onclick="loadExample('ex_arith')">
+            <div class="ex-chip chip-amber">Arithmetic Expression</div>
+            <h3>Deriving a + a * a</h3>
+            <p>Parse tree encodes operator precedence (* binds tighter than +).</p>
+            <div class="ex-code">E &#x2192; T R &nbsp; R &#x2192; + T R | &#x03B5;<br>T &#x2192; F Q &nbsp; Q &#x2192; * F Q | &#x03B5; &nbsp; F &#x2192; a<br>Input: a + a * a<br>Mode: leftmost</div>
+          </div>
+
+          <div class="example-card ec-rose" onclick="loadExample('ex_palindrome')">
+            <div class="ex-chip chip-rose">Palindrome</div>
+            <h3>Deriving a b b a</h3>
+            <p>Symmetric derivation perfectly mirrors the palindrome structure.</p>
+            <div class="ex-code">S &#x2192; a S a | b S b | a | b | &#x03B5;<br>Input: a b b a<br>Mode: leftmost</div>
+          </div>
+
+          <div class="example-card ec-green" onclick="loadExample('ex_simple')">
+            <div class="ex-chip chip-green">Simple Recursive</div>
+            <h3>Deriving a a b b</h3>
+            <p>Direct recursive construction — each step wraps an extra a and b.</p>
+            <div class="ex-code">S &#x2192; a S b | a b<br>Input: a a b b<br>Mode: leftmost</div>
+          </div>
+
+          <div class="example-card ec-purple" onclick="loadExample('ex_ab2')">
+            <div class="ex-chip chip-purple">a&#x207F;b&#x207F; Deeper Nesting</div>
+            <h3>Deriving a a a b b b</h3>
+            <p>Three levels of nesting — watch the recursive unwrapping.</p>
+            <div class="ex-code">S &#x2192; a S b | &#x03B5;<br>Input: a a a b b b<br>Mode: leftmost</div>
+          </div>
+
+          <div class="example-card ec-cyan" onclick="loadExample('ex_ww')">
+            <div class="ex-chip chip-cyan">Mirror Language</div>
+            <h3>Deriving a b b a</h3>
+            <p>ww&#x1D40; strings — the grammar mirrors symbols around a centre.</p>
+            <div class="ex-code">S &#x2192; a S a | b S b | &#x03B5;<br>Input: a b b a<br>Mode: leftmost</div>
+          </div>
+
+          <div class="example-card ec-amber" onclick="loadExample('ex_pal2')">
+            <div class="ex-chip chip-amber">Palindrome</div>
+            <h3>Deriving b a a b</h3>
+            <p>b-flanked palindrome — symmetric expansion starting from b.</p>
+            <div class="ex-code">S &#x2192; a S a | b S b | a | b | &#x03B5;<br>Input: b a a b<br>Mode: leftmost</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ══ LEARN PANEL ══ -->
+      <div class="panel" id="panel-learn">
+        <div style="font-size:20px;font-weight:800;letter-spacing:-.03em;color:#1e1b4b;margin-bottom:3px">Learn CFG</div>
+        <div style="font-size:12px;color:#9ca3af;margin-bottom:14px">Key concepts for understanding context-free grammars</div>
+
+        <div class="learn-grid">
+          <div class="info-block ib-indigo">
+            <strong>What is a CFG?</strong>
+            A context-free grammar G = (V, &#x03A3;, R, S) has four components: V = set of non-terminals (variables), &#x03A3; = set of terminals (alphabet symbols), R = set of production rules, S = start symbol (S &#x2208; V).
+          </div>
+          <div class="info-block ib-cyan">
+            <strong>Production rules</strong>
+            Written as <code>A &#x2192; &#x03B1;</code> where A is a single non-terminal and &#x03B1; is any string of terminals and non-terminals. Use <code>|</code> for alternatives.<br>
+            Example: <code>S &#x2192; aSb | &#x03B5;</code> means S can expand to aSb or to the empty string.
+          </div>
+          <div class="info-block ib-amber">
+            <strong>Leftmost derivation</strong>
+            At every step, expand the leftmost non-terminal in the current sentential form. Results in a unique sequence for unambiguous grammars. This is what LL (top-down) parsers use.
+          </div>
+          <div class="info-block ib-rose">
+            <strong>Rightmost derivation</strong>
+            At every step, expand the rightmost non-terminal. Reading the steps in reverse gives a reduction sequence. Used by LR (bottom-up) parsers like LALR and SLR.
+          </div>
+          <div class="info-block ib-emerald">
+            <strong>Parse tree (derivation tree)</strong>
+            Root = start symbol S. Interior nodes = non-terminals. Leaves = terminals or &#x03B5;. Each interior node with its children represents one rule application <code>A &#x2192; &#x03B1;</code>. Reading the leaves left-to-right gives the derived string.
+          </div>
+          <div class="info-block ib-violet">
+            <strong>Ambiguity</strong>
+            A grammar is ambiguous if some string has two or more distinct parse trees (equivalently, two distinct leftmost derivations). Ambiguity is undesirable in programming language grammars and can cause parsing conflicts.
+          </div>
+        </div>
+
+        
+
+        
+      </div>
+
+      <!-- ══ HOW TO USE PANEL ══ -->
+      <div class="panel" id="panel-howto">
+
+        <div style="font-size:22px;font-weight:900;letter-spacing:-.03em;background:linear-gradient(135deg,#4f46e5,#7c3aed,#ec4899);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:2px">How to Use CFG Explorer</div>
+        <div style="font-size:13px;color:#9ca3af;margin-bottom:20px">A quick guide to get the most out of this tool</div>
+
+        <!-- Step 1 -->
+        <div style="background:#fff;border-radius:16px;border:2px solid rgba(99,102,241,.25);box-shadow:0 2px 16px rgba(79,70,229,.08);overflow:visible;margin-bottom:14px">
+          <div style="padding:14px 18px 0 18px">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:14px">
+              <div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#4f46e5,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff;flex-shrink:0">1</div>
+              <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#6366f1">Running a Derivation</span>
+            </div>
+          </div>
+          <div style="padding:0 18px 16px 18px;display:flex;flex-direction:column;gap:10px;font-size:13px;color:#374151;line-height:1.7">
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#f0f4ff;border-radius:10px;border-left:4px solid #4f46e5">
+              <span style="font-size:20px;flex-shrink:0;line-height:1.4">⚙️</span>
+              <div><strong style="color:#4f46e5;display:block;margin-bottom:3px">Step 1 — Set up your grammar</strong>Choose a preset grammar from the sidebar or dropdown, or type your own production rules in the text area. Enter your input string and choose a start symbol.</div>
+            </div>
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#f0fdf4;border-radius:10px;border-left:4px solid #10b981">
+              <span style="font-size:20px;flex-shrink:0;line-height:1.4">▶️</span>
+              <div><strong style="color:#059669;display:block;margin-bottom:3px">Step 2 — Run or Step through</strong>Click <strong>Run Derivation</strong> to animate the full derivation at once. Use <strong>Step →</strong> to go one rule application at a time and watch each symbol expand.</div>
+            </div>
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#fff7ed;border-radius:10px;border-left:4px solid #f59e0b">
+              <span style="font-size:20px;flex-shrink:0;line-height:1.4">✅</span>
+              <div><strong style="color:#92400e;display:block;margin-bottom:3px">Step 3 — Wait for "Derivation Complete"</strong>When the green <em>"Derivation complete"</em> banner appears at the bottom of the output, the derivation has finished. Only then are the <strong>Parse Tree</strong> and <strong>Ambiguity</strong> tabs ready to use.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div style="background:#fff;border-radius:16px;border:2px solid rgba(244,63,94,.25);box-shadow:0 2px 16px rgba(244,63,94,.07);overflow:visible;margin-bottom:14px">
+          <div style="padding:14px 18px 0 18px">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:14px">
+              <div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#f43f5e,#ec4899);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff;flex-shrink:0">2</div>
+              <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f43f5e">Starting a New Derivation — Press Clear First</span>
+            </div>
+          </div>
+          <div style="padding:0 18px 16px 18px;font-size:13px;color:#374151;line-height:1.7">
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#fff1f2;border-radius:10px;border-left:4px solid #f43f5e">
+              <span style="font-size:20px;flex-shrink:0;line-height:1.4">✖️</span>
+              <div>
+                <strong style="color:#9f1239;display:block;margin-bottom:4px">Always click "Clear" before running a new derivation</strong>
+                After a derivation has run, if you want to try a different string or grammar, press the <strong style="color:#f43f5e">✕ Clear</strong> button first. This resets the output, the parse tree, and the step counter so your new run starts fresh and results don't mix together.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div style="background:#fff;border-radius:16px;border:2px solid rgba(6,182,212,.25);box-shadow:0 2px 16px rgba(6,182,212,.07);overflow:visible;margin-bottom:14px">
+          <div style="padding:14px 18px 0 18px">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:14px">
+              <div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#06b6d4,#0ea5e9);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff;flex-shrink:0">3</div>
+              <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#0891b2">Parse Tree &amp; Ambiguity — Only After Derivation is Complete</span>
+            </div>
+          </div>
+          <div style="padding:0 18px 16px 18px;display:flex;flex-direction:column;gap:10px;font-size:13px;color:#374151;line-height:1.7">
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#ecfeff;border-radius:10px;border-left:4px solid #06b6d4">
+              <span style="font-size:20px;flex-shrink:0;line-height:1.4">🌲</span>
+              <div><strong style="color:#0891b2;display:block;margin-bottom:3px">Parse Tree tab</strong>Switch to the <strong>Parse Tree</strong> tab only after you see the green "Derivation complete" message. The animated tree will render based on the completed derivation. Opening it before a derivation is done will show an empty state.</div>
+            </div>
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#faf5ff;border-radius:10px;border-left:4px solid #8b5cf6">
+              <span style="font-size:20px;flex-shrink:0;line-height:1.4">🔀</span>
+              <div><strong style="color:#6d28d9;display:block;margin-bottom:3px">Ambiguity tab</strong>Similarly, visit the <strong>Ambiguity</strong> tab only after a successful derivation. Click <strong>"Check Ambiguity"</strong> inside that tab — it uses the same grammar and string you already set up in the Derivation tab.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4 -->
+        <div style="background:#fff;border-radius:16px;border:2px solid rgba(139,92,246,.25);box-shadow:0 2px 16px rgba(139,92,246,.07);overflow:visible;margin-bottom:14px">
+          <div style="padding:14px 18px 0 18px">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:14px">
+              <div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#8b5cf6,#ec4899);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff;flex-shrink:0">4</div>
+              <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#7c3aed">Multiple Derivations &amp; Ambiguous Grammars</span>
+            </div>
+          </div>
+          <div style="padding:0 18px 16px 18px;display:flex;flex-direction:column;gap:10px;font-size:13px;color:#374151;line-height:1.7">
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:linear-gradient(135deg,#fdf4ff,#fce7f3);border-radius:10px;border-left:4px solid #ec4899">
+              <span style="font-size:20px;flex-shrink:0;line-height:1.4">ℹ️</span>
+              <div>
+                <strong style="color:#9d174d;display:block;margin-bottom:4px">Run Derivation shows only one derivation</strong>
+                When multiple parse trees exist (i.e. the grammar is ambiguous for the input), <strong>Run Derivation</strong> will display only the <em>first</em> (leftmost) derivation in the output panel. This is by design — the derivation tab shows a single canonical sequence of steps.
+              </div>
+            </div>
+            <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:linear-gradient(135deg,#fff7ed,#fffbeb);border-radius:10px;border-left:4px solid #f59e0b">
+              <span style="font-size:20px;flex-shrink:0;line-height:1.4">🔀</span>
+              <div>
+                <strong style="color:#92400e;display:block;margin-bottom:4px">See all derivations in the Ambiguity tab</strong>
+                To view <em>all</em> alternative parse trees, go to the <strong>🔀 Ambiguity</strong> tab and click <strong>Check Ambiguity</strong>. Each alternative interpretation will be shown side-by-side with its own derivation steps and animated parse tree, clearly labelled as Interpretation 1, 2, etc.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick reference -->
+        <div style="background:#fff;border-radius:16px;border:2px solid rgba(16,185,129,.25);box-shadow:0 2px 16px rgba(16,185,129,.07);overflow:visible;margin-bottom:14px">
+          <div style="padding:14px 18px 0 18px">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:14px">
+              <div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff;flex-shrink:0">✓</div>
+              <span style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#059669">Quick Reference</span>
+            </div>
+          </div>
+          <div style="padding:0 18px 16px 18px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px">
+              <div style="padding:12px 14px;background:#f0fdf4;border-radius:10px;border:1.5px solid rgba(16,185,129,.3)">
+                <div style="font-weight:800;color:#065f46;margin-bottom:8px;font-size:13px">✅ Correct workflow</div>
+                <ol style="color:#374151;padding-left:18px;line-height:2.1;margin:0">
+                  <li>Enter grammar &amp; string</li>
+                  <li>Click Run Derivation</li>
+                  <li>Wait for green "Complete" banner</li>
+                  <li>Open Parse Tree or Ambiguity tab</li>
+                  <li>Press Clear → repeat for new input</li>
+                </ol>
+              </div>
+              <div style="padding:12px 14px;background:#fff1f2;border-radius:10px;border:1.5px solid rgba(244,63,94,.3)">
+                <div style="font-weight:800;color:#9f1239;margin-bottom:8px;font-size:13px">⚠️ Avoid these</div>
+                <ul style="color:#374151;padding-left:18px;line-height:2.1;margin:0">
+                  <li>Opening Parse Tree before derivation runs</li>
+                  <li>Running a new derivation without clearing first</li>
+                  <li>Expecting Ambiguity tab to auto-populate — click "Check Ambiguity" manually</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div><!-- /panels -->
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+
+function clearAmbiguityUI() {
+  document.getElementById('ambig-result').innerHTML = '';
+  document.getElementById('ambig-trees').innerHTML = '';
+}
+
+let derivMode   = 'leftmost';
+let animSpeed   = 3;
+let currentTree = null;
+let currentAllTrees = [];
+let currentSteps= [];
+let stepIndex   = 0;
+
+const speedDelays = [750, 500, 320, 160, 55];
+
+// ═══════════════════════════════════════════════
+//  PRESETS
+// ═══════════════════════════════════════════════
+const PRESETS = {
+  arithmetic : { rules:'E -> T R\nR -> + T R | ε\nT -> F Q\nQ -> * F Q | ε\nF -> a',  str:'a + a * a',  start:'E' },
+  balanced   : { rules:'S -> ( S ) S | ε',                                str:'( ) ( )',    start:'S' },
+  palindrome : { rules:'S -> a S a | b S b | a | b | ε',                  str:'a b b a',   start:'S' },
+  ab         : { rules:'S -> a S b | ε',                                   str:'a a b b',   start:'S' },
+  simple     : { rules:'S -> a S b | a b',                                 str:'a a b b',   start:'S' },
+  dangling   : { rules:'S -> a S a | b S b | a',                           str:'a b a b a', start:'S' },
+  ww         : { rules:'S -> a S a | b S b | ε',                           str:'a b b a',   start:'S' },
+  ambiguous  : { rules:'E -> E + E | E * E | a',                           str:'a + a * a', start:'E' }
+};
+
+function loadPreset(name) {
+  const p = PRESETS[name];
+  if (!p) return;
+  document.getElementById('rules-input').value = p.rules;
+  document.getElementById('string-input').value = p.str;
+  document.getElementById('start-sym').value   = p.start;
+  document.getElementById('grammar-select').value = name;
+  // Reset all derivation/tree state so previous results don't bleed through
+  currentSteps = []; stepIndex = 0; currentTree = null; currentAllTrees = [];
+  clearAmbiguityUI();
+  clearAmbiguityUI();
+  document.getElementById('derive-output').innerHTML = '';
+  document.getElementById('tree-container').innerHTML =
+    '<div class="empty-state"><span class="empty-glyph">&#127795;</span>' +
+    '<div class="empty-title">No parse tree yet</div>' +
+    '<div class="empty-sub">Run a derivation first, then switch here to see the animated tree</div></div>';
+  showPanel('derive');
+  toast('✓ Preset loaded: ' + name);
+}
+function onSelectChange() {
+  const v = document.getElementById('grammar-select').value;
+  if (v) loadPreset(v);
+}
+
+// ═══════════════════════════════════════════════
+//  PANEL / TAB SWITCHING
+// ═══════════════════════════════════════════════
+function showPanel(name) {
+  ['derive','tree','ambig','examples','learn','howto'].forEach(p => {
+    document.getElementById('panel-'+p).classList.toggle('active', p===name);
+    document.getElementById('tab-'+p).classList.toggle('active', p===name);
+    document.getElementById('nav-'+p).classList.toggle('active', p===name);
+  });
+  if (name==='tree') {
+    if (currentAllTrees && currentAllTrees.length) {
+      renderTreePanel();
+    } else {
+      // Ensure empty state is shown if no tree yet
+      const tc = document.getElementById('tree-container');
+      if (!tc.querySelector('.empty-state')) {
+        tc.innerHTML =
+          '<div class="empty-state"><span class="empty-glyph">&#127795;</span>' +
+          '<div class="empty-title">No parse tree yet</div>' +
+          '<div class="empty-sub">Run a derivation first, then switch here to see the animated tree</div></div>';
+      }
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  MODE / SPEED
+// ═══════════════════════════════════════════════
+function setMode(m) {
+  derivMode = m;
+  document.getElementById('mode-lm').classList.toggle('active', m==='leftmost');
+  document.getElementById('mode-rm').classList.toggle('active', m==='rightmost');
+}
+function updateSpeed() {
+  animSpeed = parseInt(document.getElementById('speed-slider').value);
+  const L = ['very slow','slow','medium','fast','instant'];
+  document.getElementById('speed-label').textContent = L[animSpeed-1];
+}
+
+// ═══════════════════════════════════════════════
+//  GRAMMAR PARSER
+// ═══════════════════════════════════════════════
+function parseGrammar(text) {
+  const rules = new Map(), nts = new Set();
+  for (let line of text.split('\n')) {
+    line = line.trim();
+    if (!line) continue;
+    const arrow = line.indexOf('->');
+    if (arrow < 0) continue;
+    const lhs = line.slice(0, arrow).trim();
+    const rhs  = line.slice(arrow + 2);
+    nts.add(lhs);
+    const alts = rhs.split('|').map(alt => {
+      const toks = alt.trim().split(/\s+/)
+        .map(t => (t==='eps'||t==='ε'||t==='epsilon') ? 'ε' : t)
+        .filter(t => t.length > 0);
+      return toks.length === 0 ? ['ε'] : toks;
+    });
+    if (!rules.has(lhs)) rules.set(lhs, []);
+    rules.get(lhs).push(...alts);
+  }
+  return { rules, nts };
+}
+
+// ═══════════════════════════════════════════════
+//  DERIVATION ENGINE — iterative DFS with parent-pointer path tracking
+//  Uses an explicit stack (never recurses) and a visited set keyed on
+//  the sentential-form string so each unique form is only expanded once.
+//  Memory is O(unique states) because we store parent pointers, not full paths.
+// ═══════════════════════════════════════════════
+//  DERIVATION ENGINE
+//  Uses the Earley-built parse tree to read off the derivation directly.
+//  O(n) walk — works for ALL grammars including left-recursive (E→E+E etc.)
+//  No search, no visited sets, no freezing.
+// ═══════════════════════════════════════════════
+function derive(rules, nts, start, target, mode) {
+  // Build parse tree via Earley (instant, handles left-recursive grammars)
+  const tree = buildTree(rules, nts, start, target);
+  if (!tree) return null;
+  return treeToDerivationByMode(tree, nts, mode);
+}
+
+// Walk a parse tree to produce a leftmost or rightmost derivation sequence.
+function treeToDerivationByMode(tree, nts, mode) {
+  // Sentential form: mix of node-objects (unexpanded NTs) and strings (terminals)
+  const steps = [];
+  let sent = [tree];
+  const MAX_STEPS = 500;
+
+  while (steps.length < MAX_STEPS) {
+    // Record current form as symbol strings
+    steps.push(sent.map(x => (typeof x === 'object') ? x.sym : x));
+
+    // Pick which NT to expand next
+    let idx = -1;
+    if (mode === 'leftmost') {
+      idx = sent.findIndex(x => typeof x === 'object' && nts.has(x.sym));
+    } else {
+      for (let i = sent.length - 1; i >= 0; i--) {
+        if (typeof sent[i] === 'object' && nts.has(sent[i].sym)) { idx = i; break; }
+      }
+    }
+    if (idx === -1) break; // all terminals — done
+
+    const node = sent[idx];
+    // Expand: replace node with its children
+    const children = (node.ch && node.ch.length)
+      ? node.ch.map(c => (nts.has(c.sym) && c.sym !== 'ε') ? c : c.sym)
+      : ['ε'];
+    sent = [...sent.slice(0, idx), ...children, ...sent.slice(idx + 1)];
+  }
+  // Final all-terminal form
+  steps.push(sent.map(x => (typeof x === 'object') ? x.sym : x));
+
+  // Strip ε except when it is the entire step
+  return steps.map(step => {
+    const f = step.filter(t => t !== 'ε');
+    return f.length ? f : ['ε'];
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  STEP ANNOTATION
+// ═══════════════════════════════════════════════
+function annotateSteps(steps, nts) {
+  return steps.map((step, i) => {
+    let hi = -1, rl = '';
+    if (i > 0) {
+      const prev = steps[i-1];
+      let pi=0, ci=0;
+      while (pi < prev.length && ci < step.length) {
+        if (prev[pi] === step[ci]) { pi++; ci++; }
+        else {
+          hi = ci;
+          const ns = step.slice(ci, ci + (step.length - prev.length + 1));
+          rl = prev[pi] + ' → ' + (ns.length ? ns.join(' ') : 'ε');
+          break;
+        }
+      }
+    }
+    return { tokens: step, hi, rl };
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  RENDER STEPS (animated)
+// ═══════════════════════════════════════════════
+function renderSteps(annotated, nts) {
+  const out  = document.getElementById('derive-output');
+  out.innerHTML = '';
+  const list = document.createElement('div');
+  list.className = 'steps-list';
+  out.appendChild(list);
+  const delay = speedDelays[animSpeed-1];
+
+  function showStep(i) {
+    if (i >= annotated.length) {
+      setTimeout(() => {
+        const done = document.createElement('div');
+        done.className = 'deriv-done';
+        done.innerHTML =
+          '<div class="done-icon">&#10003;</div>' +
+          '<span>Derivation complete &mdash; <b>' + annotated.length + ' steps</b>. ' +
+          'Switch to the <b>Parse Tree</b> tab to visualise!</span>';
+        out.appendChild(done);
+        setTimeout(() => done.classList.add('visible'), 20);
+        buildAndStoreTree();
+      }, delay);
+      return;
+    }
+    const a = annotated[i];
+    const card = document.createElement('div');
+    card.className = 'step-card';
+
+    const hdr = document.createElement('div');
+    hdr.className = 'step-header';
+    hdr.innerHTML = '<span class="step-num">Step ' + i + '</span>';
+    if (a.rl) hdr.innerHTML += '<span class="step-arrow">&#8658;</span><span class="rule-tag">' + esc(a.rl) + '</span>';
+    card.appendChild(hdr);
+
+    const ss = document.createElement('div');
+    ss.className = 'symbols';
+    a.tokens.forEach((tok, ti) => {
+      const s = document.createElement('span');
+      const isNT = nts.has(tok), isHL = ti===a.hi && i>0 && isNT;
+      s.className = 'sym ' + (tok==='ε'?'sym-eps': isHL?'sym-hl': isNT?'sym-nt':'sym-t');
+      s.textContent = tok;
+      ss.appendChild(s);
+    });
+    card.appendChild(ss);
+    list.appendChild(card);
+    requestAnimationFrame(() => setTimeout(() => card.classList.add('visible'), 10));
+    setTimeout(() => showStep(i+1), delay);
+  }
+  showStep(0);
+}
+
+// ═══════════════════════════════════════════════
+//  RUN / STEP DERIVATION
+// ═══════════════════════════════════════════════
+function runDerivation() {
+  const rt = document.getElementById('rules-input').value.trim();
+  const is  = document.getElementById('string-input').value.trim();
+  const st  = document.getElementById('start-sym').value.trim();
+  if (!rt||!is||!st) { toast('\u26a0 Please fill in all fields'); return; }
+
+  const { rules, nts } = parseGrammar(rt);
+  if (!rules.has(st)) { showError('Start symbol "'+st+'" has no production rules.'); return; }
+
+  // Always reset tree state so a stale tree from a previous grammar never shows
+  currentTree = null; currentAllTrees = [];
+  clearAmbiguityUI();
+  currentSteps = []; stepIndex = 0;
+  document.getElementById('tree-container').innerHTML =
+    '<div class="empty-state"><span class="empty-glyph">&#127795;</span>' +
+    '<div class="empty-title">No parse tree yet</div>' +
+    '<div class="empty-sub">Run a derivation first, then switch here to see the animated tree</div></div>';
+
+  // Show a loading indicator while BFS runs
+  document.getElementById('derive-output').innerHTML =
+    '<div class="deriv-fail" style="background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-color:rgba(99,102,241,.4);color:#4338ca">'+
+    '\u23f3 Computing derivation\u2026</div>';
+
+  setTimeout(() => {
+    const steps = derive(rules, nts, st, is, derivMode);
+    if (!steps) {
+      showError('Cannot derive "'+is+'" from '+st+' using '+derivMode+' derivation. Check your grammar and input string (tokens must be space-separated).');
+      return;
+    }
+    currentSteps = steps; stepIndex = 0;
+    renderSteps(annotateSteps(steps, nts), nts);
+  }, 30);
+}
+
+function stepDerivation() {
+  const rt = document.getElementById('rules-input').value.trim();
+  const is  = document.getElementById('string-input').value.trim();
+  const st  = document.getElementById('start-sym').value.trim();
+  if (!rt||!is||!st) { toast('⚠ Please fill in all fields'); return; }
+
+  if (currentSteps.length === 0) {
+    const { rules, nts } = parseGrammar(rt);
+    const steps = derive(rules, nts, st, is, derivMode);
+    if (!steps) { showError('Cannot derive this string.'); return; }
+    currentSteps = steps; stepIndex = 0;
+    document.getElementById('derive-output').innerHTML = '<div class="steps-list" id="step-list"></div>';
+  }
+  if (stepIndex >= currentSteps.length) { toast('✓ Derivation complete'); return; }
+
+  const { nts } = parseGrammar(rt);
+  const ann = annotateSteps(currentSteps, nts);
+  let list = document.getElementById('step-list');
+  if (!list) {
+    list = document.createElement('div');
+    list.id='step-list'; list.className='steps-list';
+    document.getElementById('derive-output').appendChild(list);
+  }
+
+  const a    = ann[stepIndex];
+  const card = document.createElement('div');
+  card.className = 'step-card';
+  const hdr = document.createElement('div');
+  hdr.className = 'step-header';
+  hdr.innerHTML = '<span class="step-num">Step ' + stepIndex + '</span>';
+  if (a.rl) hdr.innerHTML += '<span class="step-arrow">&#8658;</span><span class="rule-tag">' + esc(a.rl) + '</span>';
+  card.appendChild(hdr);
+  const ss = document.createElement('div');
+  ss.className = 'symbols';
+  a.tokens.forEach((tok, ti) => {
+    const s = document.createElement('span');
+    const isNT = nts.has(tok), isHL = ti===a.hi && stepIndex>0 && isNT;
+    s.className = 'sym ' + (tok==='ε'?'sym-eps': isHL?'sym-hl': isNT?'sym-nt':'sym-t');
+    s.textContent = tok;
+    ss.appendChild(s);
+  });
+  card.appendChild(ss);
+  list.appendChild(card);
+  requestAnimationFrame(() => setTimeout(() => card.classList.add('visible'), 10));
+  stepIndex++;
+  if (stepIndex >= currentSteps.length) { buildAndStoreTree(); toast('✓ Done! See Parse Tree tab'); }
+}
+
+function buildAndStoreTree() {
+  const rt = document.getElementById('rules-input').value.trim();
+  const is  = document.getElementById('string-input').value.trim();
+  const st  = document.getElementById('start-sym').value.trim();
+  if (!rt||!is||!st) return;
+  const { rules, nts } = parseGrammar(rt);
+
+  // Find up to 3 distinct trees using Earley
+  let allRaw = [];
+  try { allRaw = buildAllTrees(rules, nts, st, is, 3); } catch(e) { allRaw = []; }
+
+  // Deduplicate
+  const seen = new Set();
+  const allDistinct = [];
+  for (const t of allRaw) {
+    const sig = serializeTree(t);
+    if (!seen.has(sig)) { seen.add(sig); allDistinct.push(t); }
+  }
+
+  currentTree = allDistinct[0] || null;
+  currentAllTrees = allDistinct;
+
+  // If the parse tree panel is currently visible, render immediately
+  if (document.getElementById('panel-tree').classList.contains('active')) {
+    renderTreePanel();
+  }
+}
+
+// Render the parse tree tab — single tree or multiple if ambiguous
+function renderTreePanel() {
+  const tc = document.getElementById('tree-container');
+  if (!currentAllTrees || !currentAllTrees.length) {
+    tc.innerHTML =
+      '<div class="empty-state"><span class="empty-glyph">&#127795;</span>' +
+      '<div class="empty-title">No parse tree yet</div>' +
+      '<div class="empty-sub">Run a derivation first, then switch here</div></div>';
+    return;
+  }
+  const { nts } = parseGrammar(document.getElementById('rules-input').value.trim());
+
+  if (currentAllTrees.length === 1) {
+    renderTreeSVG(currentAllTrees[0], tc, undefined);
+  } else {
+    // Ambiguous: show both trees stacked with their derivations
+    tc.innerHTML = '';
+    const banner = document.createElement('div');
+    banner.style.cssText = 'padding:10px 14px;background:linear-gradient(135deg,#fff1f2,#ffe4e6);border:2px solid rgba(244,63,94,.4);border-radius:var(--r2);font-size:12px;font-weight:700;color:#9f1239;margin-bottom:14px';
+    banner.innerHTML = '⚠️ <b>Ambiguous grammar!</b> Found '+currentAllTrees.length+' distinct parse trees for this string. Both are shown below with their leftmost derivations. Visit the <b>🔀 Ambiguity</b> tab for full analysis.';
+    tc.appendChild(banner);
+
+    currentAllTrees.forEach((tree, ti) => {
+      const block = makeTreeBlock(tree, nts, ti+1, true);
+      tc.appendChild(block);
+      setTimeout(() => renderTreeSVG(tree, block.querySelector('.tree-svg-cont'), 100), ti * 500 + 80);
+    });
+  }
+}
+
+function showError(msg) {
+  document.getElementById('derive-output').innerHTML =
+    '<div class="deriv-fail">&#9888; ' + esc(msg) + '</div>';
+}
+
+function clearAll() {
+  document.getElementById('derive-output').innerHTML = '';
+  document.getElementById('tree-container').innerHTML =
+    '<div class="empty-state"><span class="empty-glyph">&#127795;</span>' +
+    '<div class="empty-title">No parse tree yet</div>' +
+    '<div class="empty-sub">Run a derivation first</div></div>';
+  currentSteps=[]; stepIndex=0; currentTree=null; currentAllTrees=[];
+  clearAmbiguityUI();
+}
+
+// ═══════════════════════════════════════════════
+//  CHART PARSER — CYK-style, handles all CFGs safely
+//  Fills a 2D table: can[i][j] = set of NTs that derive toks[i..j)
+//  Then extracts up to maxTrees distinct parse trees from the table.
+//  No recursion on the parsing step → no stack overflow, no freeze.
+// ═══════════════════════════════════════════════
+
+// Build CYK chart. Works for any CFG (we handle non-CNF by expanding rules
+// into CNF-like spans on the fly using a span memoization table).
+// ═══════════════════════════════════════════════
+//  PARSE FOREST — chart-based, handles all CFGs
+//  Builds a memoized table: parseCell[sym][i][j] = list of child-arrays
+//  Iterates to fixpoint (handles left-recursive grammars).
+// ═══════════════════════════════════════════════
+
+function buildParseForest(rules, nts, target, maxPerCell) {
+  const toks = target.split(/\s+/).filter(t => t.length > 0);
+  const n = toks.length;
+  // cell[sym][i][j] = list of child-node-arrays (each is one parse)
+  const cell = {};
+  const get = (sym, i, j) => {
+    if (!cell[sym]) cell[sym] = {};
+    if (!cell[sym][i]) cell[sym][i] = {};
+    if (!cell[sym][i][j]) cell[sym][i][j] = [];
+    return cell[sym][i][j];
+  };
+  const addToCell = (sym, i, j, children) => {
+    const arr = get(sym, i, j);
+    // Dedup by serializing children
+    const sig = children.map(c => serializeTree(c)).join('|');
+    for (const existing of arr) {
+      if (existing.sig === sig) return false;
+    }
+    arr.push({ sig, children });
+    return true;
+  };
+
+  // Terminal nodes
+  for (let i = 0; i < n; i++) {
+    get(toks[i], i, i+1).push({ sig: toks[i], children: null }); // raw terminal marker
+  }
+  // ε productions
+  for (const [nt, alts] of rules) {
+    for (const alt of alts) {
+      if (alt.length === 1 && alt[0] === 'ε') {
+        for (let i = 0; i <= n; i++) {
+          addToCell(nt, i, i, [{ sym: 'ε', ch: [], term: true }]);
+        }
+      }
+    }
+  }
+  // Single-terminal productions: NT -> terminal
+  for (const [nt, alts] of rules) {
+    for (const alt of alts) {
+      if (alt.length === 1 && !nts.has(alt[0]) && alt[0] !== 'ε') {
+        for (let i = 0; i < n; i++) {
+          if (toks[i] === alt[0]) {
+            addToCell(nt, i, i+1, [{ sym: alt[0], ch: [], term: true }]);
+          }
+        }
+      }
+    }
+  }
+
+  // Iterative fixpoint for multi-symbol rules
+  let changed = true;
+  let iterations = 0;
+  const MAX_ITER = (n + 2) * rules.size * 4;
+  while (changed && iterations++ < MAX_ITER) {
+    changed = false;
+    for (let len = 1; len <= n; len++) {
+      for (let i = 0; i + len <= n; i++) {
+        const j = i + len;
+        for (const [nt, alts] of rules) {
+          if (get(nt, i, j).length >= maxPerCell) continue;
+          for (const alt of alts) {
+            const syms = (alt.length === 1 && alt[0] === 'ε') ? [] : alt;
+            if (syms.length < 2) continue; // handled above
+            // Enumerate all ways to split [i..j) among syms
+            const ways = splitSyms(syms, i, j, cell, nts, toks, n, maxPerCell);
+            for (const childArr of ways) {
+              if (get(nt, i, j).length >= maxPerCell) break;
+              if (addToCell(nt, i, j, childArr)) changed = true;
+            }
+          }
+        }
+      }
+    }
+  }
+  return { cell, toks, n };
+}
+
+// Enumerate all ways to parse syms[] over toks[i..j)
+// Returns array of child-node arrays
+function splitSyms(syms, i, j, cell, nts, toks, n, maxPerCell) {
+  if (syms.length === 0) return i === j ? [[]] : [];
+  const results = [];
+  const first = syms[0];
+  const rest = syms.slice(1);
+  for (let mid = i; mid <= j; mid++) {
+    // Get all parses of first over [i..mid)
+    const firstParses = getNodeList(first, i, mid, cell, nts, toks, n);
+    if (!firstParses.length) continue;
+    const restParses = splitSyms(rest, mid, j, cell, nts, toks, n, maxPerCell);
+    if (!restParses.length) continue;
+    for (const fp of firstParses) {
+      for (const rp of restParses) {
+        results.push([fp, ...rp]);
+        if (results.length >= maxPerCell * 3) return results;
+      }
+    }
+  }
+  return results;
+}
+
+// Get list of tree-nodes for sym spanning [i..j)
+function getNodeList(sym, i, mid, cell, nts, toks, n) {
+  if (!nts.has(sym)) {
+    if (sym === 'ε' && i === mid) return [{ sym: 'ε', ch: [], term: true }];
+    if (i + 1 === mid && i < n && toks[i] === sym) return [{ sym, ch: [], term: true }];
+    return [];
+  }
+  const entries = (cell[sym] && cell[sym][i] && cell[sym][i][mid]) || [];
+  return entries.map(e => ({ sym, ch: e.children, term: false }));
+}
+
+// Build one parse tree
+function buildTree(rules, nts, start, target) {
+  const trees = buildAllTrees(rules, nts, start, target, 1);
+  return trees[0] || null;
+}
+
+// Build up to maxTrees distinct parse trees
+function buildAllTrees(rules, nts, start, target, maxTrees) {
+  try {
+    const { cell, n } = buildParseForest(rules, nts, target, maxTrees + 4);
+    const entries = (cell[start] && cell[start][0] && cell[start][0][n]) || [];
+    const seen = new Set();
+    const results = [];
+    for (const e of entries) {
+      if (!e.children) continue; // skip raw terminal markers
+      const node = { sym: start, ch: e.children, term: false };
+      const sig = serializeTree(node);
+      if (!seen.has(sig)) {
+        seen.add(sig);
+        results.push(node);
+        if (results.length >= maxTrees) break;
+      }
+    }
+    return results;
+  } catch(err) {
+    console.error('buildAllTrees error:', err);
+    return [];
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  RENDER PARSE TREE (SVG animated) — circle nodes + arrow edges
+// ═══════════════════════════════════════════════
+function renderTreeSVG(root, container, customDelay) {
+  if (!root) return;
+  const R=22, HG=16, VG=70; // R=circle radius
+
+  function measure(n) {
+    if (!n.ch.length) { n.w=R*2+4; return; }
+    n.ch.forEach(measure);
+    const tot = n.ch.reduce((s,c)=>s+c.w,0) + (n.ch.length-1)*HG;
+    n.w = Math.max(R*2+4, tot);
+  }
+  function place(n, x, y) {
+    n.cx = x + n.w/2; n.cy = y + R;
+    let cx = x;
+    for (const c of n.ch) { place(c, cx, y+VG); cx += c.w+HG; }
+  }
+
+  measure(root); place(root, 22, 22);
+  const nodes=[];
+  (function col(n){ nodes.push(n); n.ch.forEach(col); })(root);
+  const mxX = Math.max(...nodes.map(n=>n.cx+R))+22;
+  const mxY = Math.max(...nodes.map(n=>n.cy+R))+28;
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 '+mxX+' '+mxY);
+  svg.style.cssText =
+    'width:100%;height:'+Math.min(mxY,520)+'px;display:block;' +
+    'border-radius:var(--r2);border:2px solid rgba(99,102,241,.2);' +
+    'box-shadow:var(--shadow);' +
+    'background:linear-gradient(135deg,#f0f4ff 0%,#fff 65%,#fdf4ff 100%)';
+
+  // Arrow marker definition
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  const marker = document.createElementNS('http://www.w3.org/2000/svg','marker');
+  marker.setAttribute('id','arrowhead');
+  marker.setAttribute('markerWidth','8');
+  marker.setAttribute('markerHeight','6');
+  marker.setAttribute('refX','7');
+  marker.setAttribute('refY','3');
+  marker.setAttribute('orient','auto');
+  const poly = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+  poly.setAttribute('points','0 0, 8 3, 0 6');
+  poly.setAttribute('fill','#a5b4fc');
+  marker.appendChild(poly);
+  defs.appendChild(marker);
+  svg.appendChild(defs);
+
+  const edgeG = document.createElementNS('http://www.w3.org/2000/svg','g');
+  const nodeG = document.createElementNS('http://www.w3.org/2000/svg','g');
+  svg.appendChild(edgeG); svg.appendChild(nodeG);
+
+  const tgt = container || document.getElementById('tree-container');
+  tgt.innerHTML = '';
+  tgt.appendChild(svg);
+
+  const delay = customDelay !== undefined ? customDelay : speedDelays[animSpeed-1];
+  let idx = 0;
+
+  function drawNode(node) {
+    const i = idx++;
+    const isRoot = i===0, isTerm = node.term;
+
+    // Draw edge from parent
+    if (node.px !== undefined) {
+      setTimeout(() => {
+        // Compute points on circle edge
+        const dx = node.cx - node.px, dy = node.cy - node.py;
+        const dist = Math.hypot(dx, dy) || 1;
+        const x1 = node.px + dx/dist * R;
+        const y1 = node.py + dy/dist * R;
+        const x2 = node.cx - dx/dist * (R+1);
+        const y2 = node.cy - dy/dist * (R+1);
+
+        const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+        ln.setAttribute('x1', x1); ln.setAttribute('y1', y1);
+        ln.setAttribute('x2', x2); ln.setAttribute('y2', y2);
+        const len = Math.hypot(x2-x1, y2-y1);
+        ln.setAttribute('stroke','#a5b4fc');
+        ln.setAttribute('stroke-width','2');
+        ln.setAttribute('stroke-linecap','round');
+        ln.setAttribute('marker-end','url(#arrowhead)');
+        ln.setAttribute('stroke-dasharray', len);
+        ln.setAttribute('stroke-dashoffset', len);
+        ln.style.transition = 'stroke-dashoffset '+(delay*.7)+'ms ease';
+        edgeG.appendChild(ln);
+        requestAnimationFrame(()=>requestAnimationFrame(()=>ln.setAttribute('stroke-dashoffset','0')));
+      }, i*delay*.5);
+    }
+
+    // Draw circle node
+    setTimeout(() => {
+      const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+      g.style.cssText =
+        'opacity:0;transform-origin:'+node.cx+'px '+node.cy+'px;transform:scale(0.1);' +
+        'transition:opacity '+(delay*.42)+'ms ease,transform '+(delay*.42)+'ms cubic-bezier(.34,1.56,.64,1)';
+
+      const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      circle.setAttribute('cx', node.cx);
+      circle.setAttribute('cy', node.cy);
+      circle.setAttribute('r', R);
+
+      let fill, stroke, tc;
+      if (isRoot)             { fill='#fffbeb'; stroke='#f59e0b'; tc='#92400e'; }
+      else if (node.sym==='ε'){ fill='#f9fafb'; stroke='#d1d5db'; tc='#6b7280'; }
+      else if (isTerm)        { fill='#ecfdf5'; stroke='#10b981'; tc='#065f46'; }
+      else                    { fill='#eef2ff'; stroke='#6366f1'; tc='#3730a3'; }
+
+      circle.setAttribute('fill', fill);
+      circle.setAttribute('stroke', stroke);
+      circle.setAttribute('stroke-width','2.5');
+      circle.setAttribute('filter','drop-shadow(0 2px 6px rgba(79,70,229,.2))');
+
+      const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+      t.setAttribute('x', node.cx);
+      t.setAttribute('y', node.cy);
+      t.setAttribute('text-anchor','middle');
+      t.setAttribute('dominant-baseline','central');
+      t.setAttribute('fill', tc);
+      t.setAttribute('font-family',"'JetBrains Mono',monospace");
+      t.setAttribute('font-size','11');
+      t.setAttribute('font-weight','700');
+      t.textContent = node.sym;
+
+      g.appendChild(circle); g.appendChild(t); nodeG.appendChild(g);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        g.style.opacity='1'; g.style.transform='scale(1)';
+      }));
+    }, i*delay*.5);
+
+    for (const c of node.ch) { c.px=node.cx; c.py=node.cy; drawNode(c); }
+  }
+  drawNode(root);
+}
+
+// Serialize a tree to a canonical string for comparison
+function serializeTree(node) {
+  if (!node.ch || !node.ch.length) return node.sym;
+  return node.sym + '(' + node.ch.map(serializeTree).join(',') + ')';
+}
+
+
+// ═══════════════════════════════════════════════
+//  AMBIGUITY CHECKER — uses Earley parser to find multiple parse trees
+//  Also shows side-by-side derivation sequences for each tree
+// ═══════════════════════════════════════════════
+function checkAmbiguity() {
+  const rt = document.getElementById('rules-input').value.trim();
+  const is  = document.getElementById('string-input').value.trim();
+  const st  = document.getElementById('start-sym').value.trim();
+  if (!rt||!is||!st) { toast('⚠ Fill in grammar & string in the Derivation tab first'); return; }
+
+  const { rules, nts } = parseGrammar(rt);
+  if (!rules.has(st)) {
+    document.getElementById('ambig-result').innerHTML = '<div class="deriv-fail">Start symbol "'+esc(st)+'" has no production rules.</div>';
+    return;
+  }
+
+  document.getElementById('ambig-result').innerHTML =
+    '<div class="deriv-fail" style="background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-color:rgba(99,102,241,.4);color:#4338ca">⏳ Searching for multiple parse trees…</div>';
+  document.getElementById('ambig-trees').innerHTML = '';
+
+  setTimeout(() => {
+    let trees;
+    try {
+      trees = buildAllTrees(rules, nts, st, is, 4);
+    } catch(e) {
+      document.getElementById('ambig-result').innerHTML = '<div class="deriv-fail">Error: ' + esc(String(e)) + '</div>';
+      return;
+    }
+
+    // Deduplicate by canonical serialization
+    const seen = new Set();
+    const uniqueTrees = [];
+    for (const t of trees) {
+      const sig = serializeTree(t);
+      if (!seen.has(sig)) { seen.add(sig); uniqueTrees.push(t); }
+    }
+
+    const resEl = document.getElementById('ambig-result');
+    const treesEl = document.getElementById('ambig-trees');
+    treesEl.innerHTML = '';
+    treesEl.style.cssText = 'display:flex;flex-direction:column;gap:24px;margin-top:4px';
+
+    if (uniqueTrees.length === 0) {
+      resEl.innerHTML = '<div class="deriv-fail">String "'+esc(is)+'" cannot be derived from '+esc(st)+'. Cannot check ambiguity.</div>';
+      return;
+    }
+
+    if (uniqueTrees.length === 1) {
+      resEl.innerHTML =
+        '<div class="deriv-done visible" style="margin-bottom:4px">' +
+        '<div class="done-icon">✓</div>' +
+        '<span><b>Not ambiguous</b> for this string — only one distinct parse tree found.</span></div>';
+      const wrap = makeTreeBlock(uniqueTrees[0], nts, 1, false);
+      treesEl.appendChild(wrap);
+      setTimeout(() => renderTreeSVG(uniqueTrees[0], wrap.querySelector('.tree-svg-cont'), 120), 50);
+    } else {
+      resEl.innerHTML =
+        '<div style="padding:13px 17px;background:linear-gradient(135deg,#fff1f2,#ffe4e6);'+
+        'border:2px solid rgba(244,63,94,.4);border-radius:var(--r2);'+
+        'font-size:13px;font-weight:700;color:#9f1239;'+
+        'box-shadow:0 4px 14px rgba(244,63,94,.13)">'+
+        '⚠️ <b>AMBIGUOUS!</b> Found '+uniqueTrees.length+' distinct parse tree'+
+        (uniqueTrees.length>1?'s':'')+' for <b>"'+esc(is)+'"</b>. '+
+        'Each tree has a different structure → grammar is ambiguous.</div>';
+
+      uniqueTrees.forEach((tree, ti) => {
+        const wrap = makeTreeBlock(tree, nts, ti+1, true);
+        treesEl.appendChild(wrap);
+        setTimeout(() => renderTreeSVG(tree, wrap.querySelector('.tree-svg-cont'), 100), ti * 400 + 60);
+      });
+    }
+  }, 40);
+}
+
+// Build a block showing derivation steps + parse tree for one interpretation
+function makeTreeBlock(tree, nts, num, isAmbig) {
+  const steps = treeToDerivationByMode(tree, nts, 'leftmost');
+  const ann = annotateSteps(steps, nts);
+
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'background:#fff;border:2px solid '+(isAmbig?'rgba(244,63,94,.35)':'rgba(99,102,241,.25)')+
+    ';border-radius:var(--r2);overflow:hidden;box-shadow:0 2px 16px rgba(79,70,229,.08)';
+
+  // Header
+  const hdr = document.createElement('div');
+  hdr.style.cssText = 'padding:12px 16px;background:'+(isAmbig?'linear-gradient(135deg,#fff1f2,#ffe4e6)':'linear-gradient(135deg,#eef2ff,#e0e7ff)')+
+    ';border-bottom:2px solid '+(isAmbig?'rgba(244,63,94,.3)':'rgba(99,102,241,.2)')+
+    ';font-size:13px;font-weight:800;color:'+(isAmbig?'#9f1239':'#3730a3')+
+    ';display:flex;align-items:center;gap:10px';
+  hdr.innerHTML = (isAmbig?'🌲':'✅')+' <span>Parse Tree '+num+(isAmbig?' — Interpretation '+num:' (Unique)')+
+    '</span><span style="margin-left:auto;font-size:11px;font-weight:500;opacity:.7">Leftmost derivation shown below</span>';
+  wrap.appendChild(hdr);
+
+  // Two-column body: derivation steps left, tree right
+  const body = document.createElement('div');
+  body.style.cssText = 'display:flex;gap:0;min-height:240px';
+
+  // Derivation steps panel
+  const stepsDiv = document.createElement('div');
+  stepsDiv.style.cssText = 'flex:0 0 320px;max-width:320px;overflow-y:auto;max-height:400px;padding:14px;border-right:2px solid rgba(99,102,241,.12);background:#fafbff';
+  const stepsTitle = document.createElement('div');
+  stepsTitle.style.cssText = 'font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#6366f1;margin-bottom:10px';
+  stepsTitle.textContent = 'Leftmost Derivation';
+  stepsDiv.appendChild(stepsTitle);
+
+  ann.forEach((a, i) => {
+    const card = document.createElement('div');
+    card.style.cssText = 'margin-bottom:7px;padding:8px 10px;background:#fff;border:1.5px solid #e0e7ff;border-radius:10px;border-left:3px solid #6366f1';
+    let hdrHtml = '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">'+
+      '<span style="font-family:var(--mono);font-size:10px;font-weight:700;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;padding:1px 7px;border-radius:99px">Step '+i+'</span>';
+    if (a.rl) hdrHtml += '<span style="font-family:var(--mono);font-size:10px;padding:1px 7px;border-radius:5px;background:#fef3c7;color:#92400e;border:1px solid rgba(245,158,11,.4)">'+esc(a.rl)+'</span>';
+    hdrHtml += '</div>';
+    const symsHtml = a.tokens.map((tok, ti) => {
+      const isNT = nts.has(tok), isHL = ti===a.hi && i>0 && isNT;
+      const cls = tok==='ε'?'sym-eps': isHL?'sym-hl': isNT?'sym-nt':'sym-t';
+      return '<span class="sym '+cls+'" style="font-size:11px;padding:2px 7px">'+esc(tok)+'</span>';
+    }).join('');
+    card.innerHTML = hdrHtml + '<div class="symbols">'+symsHtml+'</div>';
+    stepsDiv.appendChild(card);
+  });
+  body.appendChild(stepsDiv);
+
+  // Tree panel
+  const treeDiv = document.createElement('div');
+  treeDiv.style.cssText = 'flex:1;padding:14px;min-width:0';
+  const treeTitle = document.createElement('div');
+  treeTitle.style.cssText = 'font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#6366f1;margin-bottom:10px';
+  treeTitle.textContent = 'Parse Tree (Animated)';
+  treeDiv.appendChild(treeTitle);
+  const svgCont = document.createElement('div');
+  svgCont.className = 'tree-svg-cont';
+  treeDiv.appendChild(svgCont);
+  body.appendChild(treeDiv);
+
+  wrap.appendChild(body);
+  return wrap;
+}
+
+// ═══════════════════════════════════════════════
+//  SOLVED EXAMPLES
+// ═══════════════════════════════════════════════
+const EXAMPLES = {
+  ex_balanced  : { preset:'balanced',   str:'( ) ( )',        mode:'leftmost'  },
+  ex_ab        : { preset:'ab',         str:'a a b b',        mode:'leftmost'  },
+  ex_arith     : { preset:'arithmetic', str:'a + a * a',      mode:'leftmost'  },
+  ex_palindrome: { preset:'palindrome', str:'a b b a',        mode:'leftmost'  },
+  ex_simple    : { preset:'simple',     str:'a a b b',        mode:'leftmost'  },
+  ex_ab2       : { preset:'ab',         str:'a a a b b b',    mode:'leftmost'  },
+  ex_ww        : { preset:'ww',         str:'a b b a',        mode:'leftmost'  },
+  ex_pal2      : { preset:'palindrome', str:'b a a b',        mode:'leftmost'  }
+};
+
+function loadExample(id) {
+  const ex = EXAMPLES[id]; if (!ex) return;
+  loadPreset(ex.preset);
+  // Override string and mode after preset (preset sets its own defaults)
+  document.getElementById('string-input').value = ex.str;
+  setMode(ex.mode || 'leftmost');
+  showPanel('derive');
+  // Use requestAnimationFrame + small delay to ensure DOM updates are flushed before running
+  requestAnimationFrame(() => setTimeout(runDerivation, 80));
+}
+
+// ═══════════════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════════════
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+// Clicking the tree tab re-renders if tree exists (handled inside showPanel)
+['tab-tree','nav-tree'].forEach(id => {
+  document.getElementById(id).addEventListener('click', () => {
+    showPanel('tree');
+  });
+});
+['tab-ambig','nav-ambig'].forEach(id => {
+  document.getElementById(id).addEventListener('click', () => {
+    showPanel('ambig');
+  });
+});
+['tab-howto','nav-howto'].forEach(id => {
+  document.getElementById(id).addEventListener('click', () => {
+    showPanel('howto');
+  });
+});
+
+// ── DARK MODE TOGGLE ──
+function toggleDarkMode(){
+  const isDark = document.body.classList.toggle('dark-mode');
+  document.getElementById('toggle-mode-label').textContent = isDark ? 'Dark Mode' : 'Light Mode';
+  document.getElementById('toggle-icon').textContent = isDark ? '☀️' : '🌙';
+  if(typeof playToggle==='function') playToggle(isDark);
+}
+</script>
+
+<script>
+// ── SOUND EFFECTS (Web Audio API — no deps) ──
+const _AC = window.AudioContext || window.webkitAudioContext;
+const ac = _AC ? new _AC() : null;
+
+function _playTone(freq, type, gainVal, duration, freqEnd){
+  if(!ac) return;
+  if(ac.state==='suspended') ac.resume();
+  const o=ac.createOscillator();
+  const g=ac.createGain();
+  o.connect(g); g.connect(ac.destination);
+  o.type=type||'sine';
+  o.frequency.setValueAtTime(freq, ac.currentTime);
+  if(freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, ac.currentTime+duration);
+  g.gain.setValueAtTime(gainVal||0.12, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+duration);
+  o.start(ac.currentTime);
+  o.stop(ac.currentTime+duration+0.01);
+}
+
+function playClick(){ _playTone(420,'sine',0.09,0.08,520); }
+function playNav(){ _playTone(520,'sine',0.07,0.1,580); }
+function playRun(){ _playTone(340,'triangle',0.1,0.14,640); }
+function playClear(){ _playTone(300,'sine',0.07,0.12,200); }
+function playToggle(isDark){ _playTone(isDark?280:520,'sine',0.08,0.13,isDark?220:620); }
+function playStep(){ _playTone(480,'sine',0.07,0.09,540); }
+function playPreset(){ _playTone(360,'triangle',0.08,0.11,460); }
+
+// Attach sounds to existing interactive elements after DOM ready
+document.querySelectorAll('.nav-item').forEach(el=>el.addEventListener('click',playNav));
+document.querySelectorAll('.preset-item').forEach(el=>el.addEventListener('click',playPreset));
+document.querySelectorAll('.tab').forEach(el=>el.addEventListener('click',playNav));
+document.querySelectorAll('.example-card').forEach(el=>el.addEventListener('click',playRun));
+
+// Patch run/step/clear buttons
+const _origRun = window.runDerivation;
+if(typeof _origRun==='function') window.runDerivation = function(){playRun();return _origRun.apply(this,arguments);};
+const _origStep = window.stepDerivation;
+if(typeof _origStep==='function') window.stepDerivation = function(){playStep();return _origStep.apply(this,arguments);};
+const _origClear = window.clearAll;
+if(typeof _origClear==='function') window.clearAll = function(){playClear();return _origClear.apply(this,arguments);};
+const _origAmbig = window.checkAmbiguity;
+if(typeof _origAmbig==='function') window.checkAmbiguity = function(){playRun();return _origAmbig.apply(this,arguments);};
+
+// ── CURSOR TRAIL ──
+const TRAIL_COLORS_LIGHT = ['#4f46e5','#7c3aed','#ec4899','#06b6d4','#6366f1','#8b5cf6','#f43f5e','#4f46e5','#06b6d4','#7c3aed'];
+const TRAIL_COLORS_DARK  = ['rgba(165,180,252,0.9)','rgba(196,181,253,0.85)','rgba(244,114,182,0.8)','rgba(34,211,238,0.8)','rgba(165,180,252,0.75)','rgba(167,139,250,0.7)','rgba(251,113,133,0.65)','rgba(165,180,252,0.6)','rgba(34,211,238,0.55)','rgba(196,181,253,0.5)'];
+const TRAIL_COUNT = 6;
+const trailDots = [];
+for(let i=0;i<TRAIL_COUNT;i++){
+  const d=document.createElement('div');
+  d.className='trail-dot';
+  document.body.appendChild(d);
+  trailDots.push({el:d, x:window.innerWidth/2, y:window.innerHeight/2});
+}
+let mouseX=window.innerWidth/2, mouseY=window.innerHeight/2;
+document.addEventListener('mousemove',e=>{mouseX=e.clientX;mouseY=e.clientY;});
+(function animTrail(){
+  const isDark=document.body.classList.contains('dark-mode');
+  const COLORS=isDark?TRAIL_COLORS_DARK:TRAIL_COLORS_LIGHT;
+  let px=mouseX, py=mouseY;
+  for(let i=0;i<TRAIL_COUNT;i++){
+    const d=trailDots[i];
+    d.x+=(px-d.x)*0.18;
+    d.y+=(py-d.y)*0.18;
+    const frac=(TRAIL_COUNT-i)/TRAIL_COUNT;
+    const size=2+frac*7;
+    const alpha=isDark?(frac*0.85):(frac*0.82);
+    d.el.style.left=d.x+'px';
+    d.el.style.top=d.y+'px';
+    d.el.style.width=size+'px';
+    d.el.style.height=size+'px';
+    d.el.style.opacity=alpha+'';
+    d.el.style.background=COLORS[i%COLORS.length];
+    d.el.style.boxShadow='0 0 '+(size*2.5)+'px '+COLORS[i%COLORS.length];
+    px=d.x; py=d.y;
+  }
+  requestAnimationFrame(animTrail);
+})();
+</script>
+
+</body>
+</html>
